@@ -1,0 +1,10 @@
+{
+	"name": "@emdashjetpack/starter",
+	"version": "0.1.0",
+	"private": true,
+	"type": "module",
+	"description": "Reference Astro site wiring for EmDash Jetpack (placeholder).",
+	"scripts": {
+		"typecheck": "node -e \"process.exit(0)\""
+	}
+}

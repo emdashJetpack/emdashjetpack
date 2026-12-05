@@ -1,6 +1,15 @@
 # emdashjetpack
 
-A sandboxed plugin for [EmDash CMS](https://emdashcms.com).
+Monorepo for [EmDash CMS](https://emdashcms.com) growth plugins and site companions.
+
+| Package | Role |
+| -------- | ----- |
+| `packages/core` (`emdashjetpack`) | Analytics beacon, related posts, core essentials |
+| `packages/crm` (`emdashjetpack-crm`) | Lead capture + declared storage |
+| `packages/shared` | Zod contracts and KV key helpers |
+| `packages/astro` | Astro/site integration (stubs; components land here) |
+| `packages/create` | CLI scaffolder (stub) |
+| `packages/starter` | Starter site template (stub) |
 
 ## Develop
 
@@ -12,33 +21,27 @@ pnpm run test
 pnpm run build
 ```
 
-To test against a running EmDash site, run `pnpm run dev` in this
-directory (rebuilds on save) and `pnpm add file:../path/to/this`
-in the site. Then `import myPlugin from "emdashjetpack"` and pass
-it into `emdash({ sandboxed: [myPlugin] })`.
+Plugin packages use `emdash-plugin validate` and `emdash-plugin build`. Tests run per plugin package in workerd via `@emdash-cms/plugin-test`.
 
-`pnpm run test` builds the plugin and runs its tests through Worker Loader using
-EmDash's production sandbox wrapper and host bridge.
+Sandboxed plugin sources import shared code via **relative paths** (`../../shared/src/...`) so `emdash-plugin build` bundles Zod and helpers into `plugin.mjs` (workspace package names are not bundled automatically).
+
+To try a plugin on a local EmDash site:
+
+```sh
+cd packages/core
+pnpm run dev
+```
+
+Then in the site: `pnpm add file:../path/to/emdashjetpack/packages/core` and register the sandbox export in `emdash({ sandboxed: [...] })`.
 
 ## Publish
 
+Publish from each plugin package directory (`packages/core`, `packages/crm`), not the monorepo root:
+
 ```sh
-pnpm run login -- alice.example.com
-pnpm run publish          # builds and uploads artifacts to your PDS
+cd packages/core
+pnpm run login -- your.handle
+pnpm run publish
 ```
 
-To publish from GitHub Actions, run `pnpm run release:setup`. The command
-creates one shared workflow at the Git repository root.
-
-## Version bumps
-
-Bump `version` in `package.json` when you ship a release. The
-scaffold's `emdash-plugin.jsonc` deliberately omits `version` —
-the build pipeline reads it from `package.json` so there's a single
-source of truth. **Bump major** for breaking changes, **bump minor**
-for new routes or hooks, **bump patch** for fixes.
-
-You MUST bump version whenever you change `capabilities`, `allowedHosts`,
-or `storage` in the manifest. Installed users have consented to the
-old trust contract; a change without a version bump would let new
-behaviour slip past consent.
+Bump `version` in the package `package.json` when capabilities, `allowedHosts`, or `storage` change.

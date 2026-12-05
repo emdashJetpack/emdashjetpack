@@ -1,11 +1,2 @@
 packages:
-  - "."
-
-overrides:
-  typescript: "~5.9.3"
-
-strictDepBuilds: true
-dangerouslyAllowAllBuilds: false
-allowBuilds:
-  esbuild: true
-  workerd: true
+  - "packages/*"
