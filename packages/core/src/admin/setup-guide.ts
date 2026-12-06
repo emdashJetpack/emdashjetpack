@@ -7,47 +7,48 @@ const REPOSITORY = "https://github.com/emdashJetpack/emdashjetpack";
 const ADD_ONS = [
   {
     name: "CRM",
-    slug: "emdashjetpack-crm",
+    package: "crm",
     setup:
-      "Receive and manage leads. Review CRM settings, then add the Astro lead form to pages that should accept leads.",
+      "Install @emdashjetpack/astro, add LeadCaptureForm.astro to a page, and submit a test lead.",
   },
   {
     name: "Scoped Link Monitor",
-    slug: "emdashjetpack-link-monitor-scoped",
+    package: "link-monitor-scoped",
+    npmGuide: "packages/link-monitor-scoped/README.md#configure-an-npm-installation",
     setup:
-      "Check links to declared hosts. Review the allowed hosts before you install, then open the report and queue an initial scan.",
+      "Set the allowed hosts and build the custom sandbox entry. Register the descriptor with the generated entrypoint and the same allowedHosts list. Include your publication hostname to check relative links.",
   },
   {
     name: "Link Monitor",
-    slug: "emdashjetpack-link-monitor",
+    package: "link-monitor",
     setup:
-      "Check links across external hosts. Review the broader network permission, then open the report and queue an initial scan. Choose one Link Monitor variant.",
+      "Review unrestricted outbound network access. Publish a post with links, then open Link Monitor to review the results after the scheduled checks run.",
   },
   {
     name: "Social",
-    slug: "emdashjetpack-social",
+    package: "social",
     setup:
-      "Queue published content for social destinations. Configure a destination in Social settings and verify delivery with a test post.",
+      "In Social, enable delivery and add a named HTTPS webhook. Publish a test post and check Recent deliveries after the scheduler runs.",
   },
   {
     name: "Newsletter",
-    slug: "emdashjetpack-newsletter",
+    package: "newsletter",
     setup:
-      "Collect subscriptions and send digests. Set up EmDash email, add the signup form and confirmation page, then test a subscription.",
+      "Set up EmDash email and add NewsletterForm.astro from the Astro companion. Register @emdashjetpack/astro/integration in Astro’s integrations array, then test signup and confirmation.",
     issue: 18,
   },
   {
     name: "Memberships",
-    slug: "emdashjetpack-memberships",
+    package: "memberships",
     setup:
-      "Verify subscription access. Set up a compatible DashCommerce installation, then add the membership exchange route and gate the protected page.",
+      "Set up a compatible DashCommerce subscription provider on the same site. Register @emdashjetpack/astro/integration-membership in Astro’s integrations array and wrap protected content with PaywallGate.astro. Test with a subscription token.",
     issue: 21,
   },
   {
     name: "AI",
-    slug: "emdashjetpack-ai",
+    package: "ai",
     setup:
-      "Create translated drafts from the editor. Configure the provider and credentials, then review a test draft before publishing.",
+      "In Editorial AI, enable translation and choose a provider and configured target locale. Set the provider credentials in the plugin’s secret settings, then use Create translated draft on a saved entry.",
     issue: 24,
   },
 ];
@@ -59,7 +60,7 @@ export function setupGuide(siteOrigin: string) {
       "Start in a saved post and open Internal link suggestions. Posts with shared tags give Jetpack destinations to suggest.",
     ),
     blocks.section(
-      "Add the Astro companion to your theme to record pageviews or display related posts. The setup instructions cover both Core install paths.",
+      "Run npm install @emdashjetpack/astro to add the site components and integrations for Core, CRM, Newsletter, and Memberships.",
       {
         accessory: elements.link("Astro setup", {
           kind: "external",
@@ -67,8 +68,18 @@ export function setupGuide(siteOrigin: string) {
         }),
       },
     ),
-    blocks.header("Add-ons"),
-    ...ADD_ONS.map(({ name, slug, setup, issue }) => {
+    blocks.header("Install add-ons from npm"),
+    blocks.section(
+      "Run the selected command in your Astro project. Add the package’s default descriptor to sandboxed in your existing EmDash integration in astro.config.mjs. Restart or redeploy and check that it is active in Plugins. Use one installation method per add-on and choose one Link Monitor variant.",
+      {
+        accessory: elements.link("npm setup guide", {
+          kind: "external",
+          url: `${REPOSITORY}/blob/main/README.md#install-add-ons-from-npm`,
+        }),
+      },
+    ),
+    ...ADD_ONS.flatMap(({ name, package: packageName, setup, issue, npmGuide }) => {
+      const slug = `emdashjetpack-${packageName}`;
       const url = issue
         ? `${REPOSITORY}/issues/${issue}`
         : new URL(
@@ -76,14 +87,27 @@ export function setupGuide(siteOrigin: string) {
             siteOrigin,
           ).href;
       const status = issue
-        ? "Public release pending."
-        : `Registry name @${PUBLISHER_HANDLE}/${slug}.`;
-      return blocks.section(`${name} · ${status}\n\n${setup}`, {
-        accessory: elements.link(issue ? `Track ${name}` : `Open ${name} in Registry`, {
-          kind: "external",
-          url,
-        }),
-      });
+        ? "EmDash Registry release pending."
+        : `EmDash Registry name @${PUBLISHER_HANDLE}/${slug}.`;
+      const addOn = blocks.section(
+        `${name}\n\nnpm install @emdashjetpack/${packageName}\n\n${setup}\n\n${status}`,
+        {
+          accessory: elements.link(issue ? `Track ${name}` : `Open ${name} in Registry`, {
+            kind: "external",
+            url,
+          }),
+        },
+      );
+      if (!npmGuide) return [addOn];
+      return [
+        addOn,
+        blocks.actions([
+          elements.link("Configure the scoped npm install", {
+            kind: "external",
+            url: `${REPOSITORY}/blob/main/${npmGuide}`,
+          }),
+        ]),
+      ];
     }),
     blocks.divider(),
   ];

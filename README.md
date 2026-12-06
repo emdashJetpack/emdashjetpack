@@ -2,7 +2,7 @@
 
 Jetpack is a collection of sandboxed EmDash CMS plugins and Astro components for running a publication or content site. Add cookie-free analytics, capture leads, send newsletters, check broken links, or connect membership, translation, and social publishing workflows. Install the plugins your site needs.
 
-[Quick start](#quick-start) · [Plugins](#plugins) · [Existing sites](#add-jetpack-to-an-existing-site) · [Get help](#get-help)
+[Quick start](#quick-start) · [Plugins](#plugins) · [Existing sites](#add-jetpack-to-an-existing-site) · [Install add-ons from npm](#install-add-ons-from-npm) · [Get help](#get-help)
 
 ## Quick start
 
@@ -39,15 +39,40 @@ The [Astro companion](packages/astro) supplies site-facing components and integr
 
 ## Add Jetpack to an existing site
 
-Enable an EmDash sandbox runner. Find **EmDash Jetpack** in the public plugin registry, review its permissions, and install Core. Open **Jetpack** in EmDash Admin to use Jetpack Setup. The guide links to the add-on listings and explains what each add-on needs. [Core directory listing](https://plugins.emdashcms.com/plugins/@alexasomba.bsky.social/emdashjetpack)
+Enable an EmDash sandbox runner. Find **EmDash Jetpack** in the public plugin registry, review its permissions, and install Core. Open **Jetpack** in EmDash Admin to use Jetpack Setup. The guide includes npm install commands and links to the EmDash Registry. [Core directory listing](https://plugins.emdashcms.com/plugins/@alexasomba.bsky.social/emdashjetpack)
 
-If your site manages plugins in Astro config, install `emdashjetpack` from npm and register its descriptor under `sandboxed`. Choose one installation path per plugin on a site. Install `@emdashjetpack/astro` to add the analytics beacon, related posts, or an optional add-on’s components. [Core npm setup](packages/core/README.md#install-from-npm) · [Astro setup](packages/astro/README.md#setup)
+For a config-managed installation, run `npm install emdashjetpack` and add Core's descriptor to `sandboxed` in Astro config. [Core npm setup](packages/core/README.md#install-from-npm)
 
-For add-ons managed in Astro config, install the corresponding `@emdashjetpack/*` package and register its default descriptor under `sandboxed`. Scoped Link Monitor uses a site-specific host list and a custom sandbox entry. [Scoped setup](packages/link-monitor-scoped/README.md#configure-an-npm-installation)
+### Install add-ons from npm
 
-Use the starter as a working example for sandbox registration, Astro components, and newsletter and membership pages. Configure an EmDash email provider for production newsletters. Deploying the Cloudflare sandbox requires a Workers paid plan and the Worker Loader binding. [Starter configuration](packages/starter/astro.config.mjs) · [EmDash email setup](https://docs.emdashcms.com/guides/email/) · [Sandbox setup](https://docs.emdashcms.com/deployment/plugin-sandbox/)
+1. Enable a sandbox runner for your site and choose the add-ons you need. Use one installation method per add-on and choose one Link Monitor variant. [EmDash sandbox setup](https://docs.emdashcms.com/deployment/plugin-sandbox/)
+2. Run the install command in your Astro project. Import each selected package's default descriptor in `astro.config.mjs` and append it to `sandboxed` in your existing EmDash integration. Scoped Link Monitor uses the custom entry listed below.
+3. Restart the dev server or rebuild and redeploy. Check that the add-on is active in **Plugins** in EmDash Admin, then follow its setup step.
 
-Review the permissions and hosts declared in each plugin manifest before installing it. For link checking, choose the scoped variant when checks can be limited to known hosts.
+For example, to register CRM:
+
+```js
+import jetpackCrm from "@emdashjetpack/crm";
+
+emdash({
+  // Keep your existing EmDash settings and sandbox runner.
+  sandboxed: [jetpackCrm], // Keep any other descriptors you already use.
+});
+```
+
+| Add-on              | Install                                          | Activate and verify                                                                                                                                                                                                                                                                                      |
+| ------------------- | ------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| CRM                 | `npm install @emdashjetpack/crm`                 | Add `LeadCaptureForm.astro` from the Astro companion to a page and submit a test lead.                                                                                                                                                                                                                   |
+| Newsletter          | `npm install @emdashjetpack/newsletter`          | Configure EmDash email, add `NewsletterForm.astro`, and register `@emdashjetpack/astro/integration` in Astro's `integrations` array. Sign up and follow the confirmation link. [Email setup](https://docs.emdashcms.com/guides/email/)                                                                   |
+| Link Monitor        | `npm install @emdashjetpack/link-monitor`        | Review its unrestricted outbound network permission. Publish a post with links, then open **Link Monitor** to review the results after the scheduled checks run.                                                                                                                                         |
+| Scoped Link Monitor | `npm install @emdashjetpack/link-monitor-scoped` | Set the allowed hosts and build the sandbox entry. Register the descriptor with the generated `entrypoint` and the same `allowedHosts`. Include your site's hostname to check relative links. [Scoped setup](packages/link-monitor-scoped/README.md#configure-an-npm-installation)                       |
+| Memberships         | `npm install @emdashjetpack/memberships`         | Set up a compatible DashCommerce subscription provider on the same site, register `@emdashjetpack/astro/integration-membership` in Astro's `integrations` array, and wrap protected content with `PaywallGate.astro`. Test with a subscription token. [Membership setup](packages/memberships/README.md) |
+| AI                  | `npm install @emdashjetpack/ai`                  | In **Editorial AI**, enable translation and select a provider and configured target locale. Set provider credentials in the plugin's secret settings, then use **Create translated draft** on a saved post or page. [Provider settings](packages/ai/README.md)                                           |
+| Social              | `npm install @emdashjetpack/social`              | In **Social**, enable delivery and add a named HTTPS webhook destination. Publish a test post and confirm delivery under **Recent deliveries** after the scheduler runs.                                                                                                                                 |
+
+Link checks, optional newsletter digests, and Social delivery rely on EmDash scheduled tasks. On Cloudflare Workers, configure a Cron Trigger if your site doesn’t have one. [Scheduled tasks on Cloudflare](https://docs.emdashcms.com/deployment/cloudflare/#configure-bindings)
+
+Install the site-facing components with `npm install @emdashjetpack/astro`. The Astro guide shows the component import paths and where to register its optional integrations. [Astro setup](packages/astro/README.md#setup) · [Starter configuration](packages/starter/astro.config.mjs)
 
 ## Create a standalone starter
 

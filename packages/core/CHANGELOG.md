@@ -1,5 +1,13 @@
 # emdashjetpack
 
+## 0.3.1
+
+### Patch Changes
+
+- [#39](https://github.com/emdashJetpack/emdashjetpack/pull/39) [`4074bc3`](https://github.com/emdashJetpack/emdashjetpack/commit/4074bc3587300c5c27ae7248dcfe89db69063174) Thanks [@alexasomba](https://github.com/alexasomba)! - Show how to install and activate all seven public npm add-ons in Jetpack Setup, including the scoped Link Monitor sandbox configuration.
+
+- [#38](https://github.com/emdashJetpack/emdashjetpack/pull/38) [`330afde`](https://github.com/emdashJetpack/emdashjetpack/commit/330afde8fb6be1a18b55e9b4e6a7861f2cbc2dae) Thanks [@alexasomba](https://github.com/alexasomba)! - Display add-on names in Jetpack Setup without Markdown asterisks.
+
 ## 0.3.0
 
 ### Minor Changes
