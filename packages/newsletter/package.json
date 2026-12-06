@@ -1,7 +1,13 @@
 {
   "name": "@emdashjetpack/newsletter",
-  "version": "0.5.0",
-  "private": true,
+  "version": "0.5.1",
+  "description": "Double opt-in subscriptions and publish digests for EmDash.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/emdashJetpack/emdashjetpack.git",
+    "directory": "packages/newsletter"
+  },
   "files": [
     "dist",
     "emdash-plugin.jsonc"
@@ -15,6 +21,9 @@
     },
     "./sandbox": "./dist/plugin.mjs"
   },
+  "publishConfig": {
+    "access": "public"
+  },
   "scripts": {
     "validate": "emdash-plugin validate",
     "build": "emdash-plugin build",
@@ -22,8 +31,7 @@
     "test": "emdash-plugin validate && vp test run"
   },
   "dependencies": {
-    "@emdash-cms/blocks": "1.7.0",
-    "@emdashjetpack/shared": "workspace:*"
+    "@emdash-cms/blocks": "1.7.0"
   },
   "peerDependencies": {
     "emdash": "^1.6.0"
