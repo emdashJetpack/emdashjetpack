@@ -78,7 +78,7 @@ export function setupGuide(siteOrigin: string) {
       const status = issue
         ? "Public release pending."
         : `Registry name @${PUBLISHER_HANDLE}/${slug}.`;
-      return blocks.section(`**${name}** · ${status}\n\n${setup}`, {
+      return blocks.section(`${name} · ${status}\n\n${setup}`, {
         accessory: elements.link(issue ? `Track ${name}` : `Open ${name} in Registry`, {
           kind: "external",
           url,
