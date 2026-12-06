@@ -1,0 +1,27 @@
+{
+	"name": "@emdashjetpack/link-monitor",
+	"version": "0.1.0",
+	"private": true,
+	"type": "module",
+	"main": "dist/index.mjs",
+	"exports": {
+		".": {
+			"import": "./dist/index.mjs",
+			"types": "./dist/index.d.mts"
+		},
+		"./sandbox": "./dist/plugin.mjs"
+	},
+	"files": ["dist", "emdash-plugin.jsonc"],
+	"scripts": {
+		"validate": "emdash-plugin validate",
+		"build": "emdash-plugin build",
+		"typecheck": "tsc --noEmit",
+		"test": "emdash-plugin validate && vitest run"
+	},
+	"dependencies": {
+		"@emdashjetpack/shared": "workspace:*"
+	},
+	"peerDependencies": {
+		"emdash": ">=0.12.0"
+	}
+}

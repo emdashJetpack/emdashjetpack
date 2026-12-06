@@ -1,5 +1,6 @@
 import type { SandboxedPlugin } from "emdash/plugin";
 
+import { adminRoute } from "./admin/dashboard.js";
 import { beaconRoute } from "./modules/analytics.js";
 import { indexPublishedEntry, relatedRoute } from "./modules/related-posts.js";
 
@@ -10,6 +11,7 @@ const plugin: SandboxedPlugin = {
 		},
 	},
 	routes: {
+		admin: adminRoute,
 		beacon: beaconRoute,
 		related: relatedRoute,
 		health: {

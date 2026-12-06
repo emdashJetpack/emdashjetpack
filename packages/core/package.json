@@ -23,6 +23,7 @@
 		"release:setup": "emdash-plugin release setup"
 	},
 	"dependencies": {
+		"@emdash-cms/blocks": "1.7.0",
 		"@emdashjetpack/shared": "workspace:*"
 	},
 	"peerDependencies": {

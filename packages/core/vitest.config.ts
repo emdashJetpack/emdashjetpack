@@ -6,6 +6,6 @@ export default defineConfig({
 	plugins: [emdashPluginTest({ dir: fileURLToPath(new URL(".", import.meta.url)) })],
 	test: {
 		name: "core",
-		include: ["tests/**/*.test.ts"],
+		include: ["tests/**/*.{test,spec}.ts"],
 	},
 });

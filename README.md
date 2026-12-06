@@ -6,6 +6,7 @@ Monorepo for [EmDash CMS](https://emdashcms.com) growth plugins and site compani
 | -------- | ----- |
 | `packages/core` (`emdashjetpack`) | Analytics beacon, related posts, core essentials |
 | `packages/crm` (`emdashjetpack-crm`) | Lead capture + declared storage |
+| `packages/link-monitor` (`emdashjetpack-link-monitor`) | Outbound link catalog on publish (HTTP checks = separate capability release) |
 | `packages/shared` | Zod contracts and KV key helpers |
 | `packages/astro` | Astro/site integration (stubs; components land here) |
 | `packages/create` | CLI scaffolder (stub) |

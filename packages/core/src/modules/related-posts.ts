@@ -24,6 +24,13 @@ export async function indexPublishedEntry(
 	const id = contentString(event.content, "id");
 	if (!id) return;
 
+	const fieldData =
+		typeof event.content.data === "object" &&
+		event.content.data !== null &&
+		!Array.isArray(event.content.data)
+			? (event.content.data as Record<string, unknown>)
+			: {};
+
 	let termIds: string[] = [];
 	if (ctx.taxonomies) {
 		try {
@@ -38,7 +45,7 @@ export async function indexPublishedEntry(
 		collection: event.collection,
 		id,
 		slug: contentString(event.content, "slug") ?? id,
-		title: contentString(event.content, "title") ?? "",
+		title: contentString(fieldData, "title") ?? contentString(event.content, "title") ?? "",
 		termIds,
 		publishedAt: contentString(event.content, "publishedAt"),
 	};

@@ -14,5 +14,15 @@
 
 	"capabilities": ["content:read", "taxonomies:read"],
 	"allowedHosts": [],
-	"storage": {}
+	"storage": {},
+
+	"admin": {
+		"pages": [
+			{
+				"path": "/jetpack",
+				"label": "Jetpack",
+				"icon": "rocket"
+			}
+		]
+	}
 }
