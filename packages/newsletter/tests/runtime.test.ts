@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it } from "vite-plus/test";
 import { createPluginRuntimeTestHost, type PluginRuntimeTestHost } from "@emdash-cms/plugin-test";
 
 import { STORAGE_KEYS } from "../../shared/src/index.ts";
+import { DIGEST_TASK } from "../src/modules/digest.js";
 
 let host: PluginRuntimeTestHost | undefined;
 
@@ -90,7 +91,7 @@ describe("double opt-in", () => {
     expect(context.join(" ")).toMatch(/Pending/);
   });
 
-  it("sends a digest email to confirmed subscribers on publish", async () => {
+  it("queues a publish digest, then sends it once through the scheduled task", async () => {
     host = await createPluginRuntimeTestHost();
     await host.actions.plugin.activate();
     await host.fixtures.collection({
@@ -120,6 +121,29 @@ describe("double opt-in", () => {
     const published = await host.actions.content.publish("posts", entryId);
     if (!published.success) throw new Error(published.error.message);
     await host.waitForDeferredTasks();
+
+    expect(await host.inspect.email()).toHaveLength(1);
+    const jobs = await host.inspect.storage.list("digest_jobs");
+    expect(jobs).toHaveLength(1);
+    expect(jobs[0]?.data).toMatchObject({ status: "queued", sent: 0 });
+    expect(await host.inspect.scheduledTasks()).toContainEqual(
+      expect.objectContaining({ name: DIGEST_TASK }),
+    );
+    await host.restart();
+    host.scheduled.setTime(new Date(Date.now() + 2 * 60_000));
+    await host.scheduled.run();
+    await host.waitForDeferredTasks();
+
+    const run = () =>
+      host!.transport.invokeHook("cron", {
+        name: DIGEST_TASK,
+        scheduledAt: new Date().toISOString(),
+      });
+    await run();
+    await run();
+    const [completed] = await host.inspect.storage.list("digest_jobs");
+    expect(completed?.data).toMatchObject({ status: "completed", sent: 1, pending: [] });
+    expect(await host.inspect.email()).toHaveLength(2);
 
     const messages = await host.inspect.email();
     const digest = messages.find(

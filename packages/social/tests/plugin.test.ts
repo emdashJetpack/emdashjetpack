@@ -1,0 +1,18 @@
+import { afterEach, describe, expect, it } from "vite-plus/test";
+
+import { createPluginTestHost, type PluginTestHost } from "@emdash-cms/plugin-test";
+
+let host: PluginTestHost | undefined;
+
+afterEach(async () => {
+  await host?.dispose();
+  host = undefined;
+});
+
+describe("social health", () => {
+  it("returns ok", async () => {
+    host = await createPluginTestHost();
+    const result = await host.invokeRoute("health");
+    expect(result).toEqual({ ok: true, pluginId: "emdashjetpack-social" });
+  });
+});

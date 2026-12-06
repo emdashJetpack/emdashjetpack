@@ -52,5 +52,13 @@ describe("scoped link checks", () => {
     const denied = links.find((link) => link.url === "https://denied.example.org/x");
     expect(allowed?.ok).toBe(true);
     expect(denied?.error).toBe("host_not_allowed");
+    expect(host.http.requests().map(({ url }) => url)).toEqual(["https://example.com/docs"]);
+    const page = await host.admin.loadPage("/link-monitor");
+    expect(page.blocks).toContainEqual(
+      expect.objectContaining({ type: "header", text: "Outside the host allowlist" }),
+    );
+    expect(page.blocks).not.toContainEqual(
+      expect.objectContaining({ type: "header", text: "Broken" }),
+    );
   });
 });

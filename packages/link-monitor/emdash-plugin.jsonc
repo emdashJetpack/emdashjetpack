@@ -15,4 +15,7 @@
   "capabilities": ["content:read", "schema:read", "network:request:unrestricted"],
   "allowedHosts": [],
   "storage": {},
+  "admin": {
+    "pages": [{ "path": "/link-monitor", "label": "Link Monitor", "icon": "link" }],
+  },
 }

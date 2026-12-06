@@ -73,6 +73,7 @@ function updateManifest(path, update) {
 
 function runProfile(dir, profile) {
   const { id, emdash, pluginCli, pluginTest, blocks } = profile;
+  const blockKitPlugins = ["core", "link-monitor", "link-monitor-scoped", "newsletter"];
   console.log(`\n==> ${id} (EmDash ${emdash})`);
   updateManifest(join(dir, "package.json"), (pkg) => {
     Object.assign(pkg.devDependencies, {
@@ -83,7 +84,7 @@ function runProfile(dir, profile) {
     // The copied source has no Git hooks to configure.
     delete pkg.scripts.prepare;
   });
-  for (const folder of ["core", "newsletter"]) {
+  for (const folder of blockKitPlugins) {
     updateManifest(join(dir, "packages", folder, "package.json"), (pkg) => {
       pkg.dependencies["@emdash-cms/blocks"] = blocks;
     });
@@ -111,7 +112,7 @@ function runProfile(dir, profile) {
   const runtime = createRequire(join(testDir, "config.mjs")).resolve("emdash/astro");
   const runtimeRoot = join(dirname(runtime), "..", "..");
   assert.equal(JSON.parse(readFileSync(join(runtimeRoot, "package.json"), "utf8")).version, emdash);
-  for (const folder of ["core", "newsletter"]) {
+  for (const folder of blockKitPlugins) {
     verifyInstalled(join(dir, "packages", folder), { "@emdash-cms/blocks": blocks });
   }
   console.log(

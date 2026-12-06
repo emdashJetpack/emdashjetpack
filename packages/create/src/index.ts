@@ -35,8 +35,11 @@ if (existsSync(target) && readdirSync(target).length > 0) {
 }
 
 const localPackages: Record<string, string> = {
+  "@emdashjetpack/ai": "ai",
   "@emdashjetpack/crm": "crm",
+  "@emdashjetpack/memberships": "memberships",
   "@emdashjetpack/newsletter": "newsletter",
+  "@emdashjetpack/social": "social",
   emdashjetpack: "core",
 };
 const runtimeFiles = ["index.mjs", "index.d.mts", "plugin.mjs", "plugin.d.mts", "manifest.json"];
@@ -114,7 +117,7 @@ if (values.portable) {
     join(target, "README.md"),
     `# EmDash Jetpack starter
 
-This copy contains the Astro blog and built versions of Core, CRM, and Newsletter in \`vendor/\`.
+This copy contains the Astro blog and built versions of Core, CRM, Newsletter, Memberships, AI, and Social in \`vendor/\`.
 Use Node.js 22.23.4 or later and the pnpm version in \`package.json\`.
 
 \`\`\`sh

@@ -22,6 +22,7 @@
     "test": "emdash-plugin validate && vp test run"
   },
   "dependencies": {
+    "@emdash-cms/blocks": "1.7.0",
     "@emdashjetpack/shared": "workspace:*"
   },
   "peerDependencies": {

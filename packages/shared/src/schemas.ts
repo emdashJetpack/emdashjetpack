@@ -116,3 +116,86 @@ export const RelatedIndexEntrySchema = z.object({
   publishedAt: z.string().optional(),
 });
 export type RelatedIndexEntry = z.infer<typeof RelatedIndexEntrySchema>;
+
+export const MembershipsConfigSchema = z.object({
+  dashcommerce: z
+    .object({
+      pluginId: z.string().min(1).max(64).default("dashcommerce"),
+      activeStatuses: z
+        .array(z.string().min(1).max(32))
+        .default(["active", "trialing", "past_due"]),
+    })
+    .default({}),
+  sessionTtlSeconds: z
+    .number()
+    .int()
+    .min(300)
+    .max(60 * 60 * 24 * 30)
+    .default(60 * 60 * 24 * 7),
+});
+export type MembershipsConfig = z.infer<typeof MembershipsConfigSchema>;
+
+export const MembershipVerifySchema = z.object({
+  token: z.string().min(16).max(512),
+});
+export type MembershipVerifyInput = z.infer<typeof MembershipVerifySchema>;
+
+export const AiTranslationProviderSchema = z.enum([
+  "openai",
+  "anthropic",
+  "cloudflare_workers_ai",
+  "cloudflare_ai_gateway",
+  "google",
+]);
+export type AiTranslationProvider = z.infer<typeof AiTranslationProviderSchema>;
+
+export const CloudflareAiGatewayUpstreamSchema = z.enum([
+  "openai",
+  "workers-ai",
+  "google-ai-studio",
+]);
+export type CloudflareAiGatewayUpstream = z.infer<typeof CloudflareAiGatewayUpstreamSchema>;
+
+export const AiConfigSchema = z.object({
+  enabled: z.boolean().default(false),
+  provider: AiTranslationProviderSchema.default("openai"),
+  defaultLocale: z.string().min(2).max(16).default("en"),
+  translationCollections: z.array(z.string()).default(["posts", "pages"]),
+  cloudflareAccountId: z.string().max(64).default(""),
+  cloudflareWorkersAiModel: z.string().min(1).max(128).default("@cf/meta/llama-3.1-8b-instruct"),
+  cloudflareAiGatewayId: z.string().max(64).default(""),
+  cloudflareAiGatewayUpstream: CloudflareAiGatewayUpstreamSchema.default("openai"),
+  cloudflareAiGatewayModel: z.string().min(1).max(128).default("gpt-4o-mini"),
+  googleModel: z.string().min(1).max(128).default("gemini-2.0-flash"),
+});
+export type AiConfig = z.infer<typeof AiConfigSchema>;
+
+export const SocialNetworkIdSchema = z.enum(["bluesky", "mastodon", "linkedin", "x"]);
+export type SocialNetworkId = z.infer<typeof SocialNetworkIdSchema>;
+
+export const SocialConfigSchema = z.object({
+  enabled: z.boolean().default(false),
+  networks: z.record(SocialNetworkIdSchema, z.boolean()).default({
+    bluesky: false,
+    mastodon: false,
+    linkedin: false,
+    x: false,
+  }),
+  utmSource: z.string().max(64).default("jetpack"),
+  utmMedium: z.string().max(64).default("social"),
+  utmCampaign: z.string().max(64).default("syndication"),
+});
+export type SocialConfig = z.infer<typeof SocialConfigSchema>;
+
+export const DashcommercePublicSubscriptionSchema = z.object({
+  id: z.string(),
+  status: z.string(),
+  currency: z.string().optional(),
+  unitAmount: z.number().optional(),
+  interval: z.string().optional(),
+  intervalCount: z.number().optional(),
+  currentPeriodEnd: z.number().optional(),
+  cancelAtPeriodEnd: z.boolean().optional(),
+  providerId: z.string().optional(),
+});
+export type DashcommercePublicSubscription = z.infer<typeof DashcommercePublicSubscriptionSchema>;

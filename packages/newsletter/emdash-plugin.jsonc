@@ -15,6 +15,7 @@
   "capabilities": ["email:send", "content:read"],
   "allowedHosts": [],
   "storage": {
+    "digest_jobs": { "indexes": ["status", "createdAt", "claimedUntil"] },
     "subscribers": {
       "indexes": ["email", "listId", "status", "updatedAt", "confirmToken", "unsubscribeToken"],
       "uniqueIndexes": ["email"],

@@ -223,6 +223,18 @@ importers:
         specifier: 5.1.2
         version: 5.1.2(@types/node@22.20.7)(@vitest/browser-preview@5.1.2)(@vitest/ui@5.1.2)(@voidzero-dev/vite-plus-core@8.4.0(@types/node@22.20.7)(@volar/typescript@2.4.32(typescript@5.9.3))(esbuild@0.28.2)(tsrs@7.1.0-beta.tsrs7)(typescript@5.9.3)(unrun@0.2.39)(yaml@2.9.1))
 
+  packages/ai:
+    dependencies:
+      '@emdash-cms/blocks':
+        specifier: 1.7.0
+        version: 1.7.0(@date-fns/tz@1.5.0)(@types/react@19.3.3)(date-fns@4.4.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(zod@4.6.7)
+      '@emdashjetpack/shared':
+        specifier: workspace:*
+        version: link:../shared
+      emdash:
+        specifier: ^1.6.0
+        version: 1.7.0(@astrojs/react@7.1.9(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(@voidzero-dev/vite-plus-core@8.4.0(@types/node@22.20.7)(@volar/typescript@2.4.32(typescript@5.9.3))(esbuild@0.28.2)(tsrs@7.1.0-beta.tsrs7)(typescript@5.9.3)(unrun@0.2.39)(yaml@2.9.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@atcute/cbor@2.3.8(@atcute/cid@2.5.0))(@atcute/cid@2.5.0)(@atcute/identity@2.0.2(@atcute/lexicons@2.1.1)(typescript@5.9.3))(@date-fns/tz@1.5.0)(@floating-ui/dom@1.8.0)(@tiptap/extensions@3.32.0(@tiptap/core@3.32.0(@tiptap/pm@3.32.0))(@tiptap/pm@3.32.0))(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(astro@7.4.14(@types/node@22.20.7)(@volar/typescript@2.4.32(typescript@5.9.3))(esbuild@0.28.2)(tsrs@7.1.0-beta.tsrs7)(typescript@5.9.3)(unrun@0.2.39)(yaml@2.9.1))(date-fns@4.4.0)(echarts@6.1.0)(prosemirror-model@1.25.13)(prosemirror-state@1.4.4)(prosemirror-view@1.44.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@10.2.2)(typescript@5.9.3)
+
   packages/astro:
     dependencies:
       astro:
@@ -257,6 +269,9 @@ importers:
 
   packages/link-monitor:
     dependencies:
+      '@emdash-cms/blocks':
+        specifier: 1.7.0
+        version: 1.7.0(@date-fns/tz@1.5.0)(@types/react@19.3.3)(date-fns@4.4.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(zod@4.6.7)
       '@emdashjetpack/shared':
         specifier: workspace:*
         version: link:../shared
@@ -266,6 +281,21 @@ importers:
 
   packages/link-monitor-scoped:
     dependencies:
+      '@emdash-cms/blocks':
+        specifier: 1.7.0
+        version: 1.7.0(@date-fns/tz@1.5.0)(@types/react@19.3.3)(date-fns@4.4.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(zod@4.6.7)
+      '@emdashjetpack/shared':
+        specifier: workspace:*
+        version: link:../shared
+      emdash:
+        specifier: ^1.6.0
+        version: 1.7.0(@astrojs/react@7.1.9(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(@voidzero-dev/vite-plus-core@8.4.0(@types/node@22.20.7)(@volar/typescript@2.4.32(typescript@5.9.3))(esbuild@0.28.2)(tsrs@7.1.0-beta.tsrs7)(typescript@5.9.3)(unrun@0.2.39)(yaml@2.9.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@atcute/cbor@2.3.8(@atcute/cid@2.5.0))(@atcute/cid@2.5.0)(@atcute/identity@2.0.2(@atcute/lexicons@2.1.1)(typescript@5.9.3))(@date-fns/tz@1.5.0)(@floating-ui/dom@1.8.0)(@tiptap/extensions@3.32.0(@tiptap/core@3.32.0(@tiptap/pm@3.32.0))(@tiptap/pm@3.32.0))(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(astro@7.4.14(@types/node@22.20.7)(@volar/typescript@2.4.32(typescript@5.9.3))(esbuild@0.28.2)(tsrs@7.1.0-beta.tsrs7)(typescript@5.9.3)(unrun@0.2.39)(yaml@2.9.1))(date-fns@4.4.0)(echarts@6.1.0)(prosemirror-model@1.25.13)(prosemirror-state@1.4.4)(prosemirror-view@1.44.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@10.2.2)(typescript@5.9.3)
+
+  packages/memberships:
+    dependencies:
+      '@emdash-cms/blocks':
+        specifier: 1.7.0
+        version: 1.7.0(@date-fns/tz@1.5.0)(@types/react@19.3.3)(date-fns@4.4.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(zod@4.6.7)
       '@emdashjetpack/shared':
         specifier: workspace:*
         version: link:../shared
@@ -291,6 +321,18 @@ importers:
         specifier: ^3.24.1
         version: 3.25.76
 
+  packages/social:
+    dependencies:
+      '@emdash-cms/blocks':
+        specifier: 1.7.0
+        version: 1.7.0(@date-fns/tz@1.5.0)(@types/react@19.3.3)(date-fns@4.4.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(zod@4.6.7)
+      '@emdashjetpack/shared':
+        specifier: workspace:*
+        version: link:../shared
+      emdash:
+        specifier: ^1.6.0
+        version: 1.7.0(@astrojs/react@7.1.9(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(@voidzero-dev/vite-plus-core@8.4.0(@types/node@22.20.7)(@volar/typescript@2.4.32(typescript@5.9.3))(esbuild@0.28.2)(tsrs@7.1.0-beta.tsrs7)(typescript@5.9.3)(unrun@0.2.39)(yaml@2.9.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@atcute/cbor@2.3.8(@atcute/cid@2.5.0))(@atcute/cid@2.5.0)(@atcute/identity@2.0.2(@atcute/lexicons@2.1.1)(typescript@5.9.3))(@date-fns/tz@1.5.0)(@floating-ui/dom@1.8.0)(@tiptap/extensions@3.32.0(@tiptap/core@3.32.0(@tiptap/pm@3.32.0))(@tiptap/pm@3.32.0))(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(astro@7.4.14(@types/node@22.20.7)(@volar/typescript@2.4.32(typescript@5.9.3))(esbuild@0.28.2)(tsrs@7.1.0-beta.tsrs7)(typescript@5.9.3)(unrun@0.2.39)(yaml@2.9.1))(date-fns@4.4.0)(echarts@6.1.0)(prosemirror-model@1.25.13)(prosemirror-state@1.4.4)(prosemirror-view@1.44.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@10.2.2)(typescript@5.9.3)
+
   packages/starter:
     dependencies:
       '@astrojs/cloudflare':
@@ -302,15 +344,24 @@ importers:
       '@emdash-cms/cloudflare':
         specifier: ^1.7.0
         version: 1.7.0(f720082a5c10d16ee835c82e10333be4)
+      '@emdashjetpack/ai':
+        specifier: workspace:*
+        version: link:../ai
       '@emdashjetpack/astro':
         specifier: workspace:*
         version: link:../astro
       '@emdashjetpack/crm':
         specifier: workspace:*
         version: link:../crm
+      '@emdashjetpack/memberships':
+        specifier: workspace:*
+        version: link:../memberships
       '@emdashjetpack/newsletter':
         specifier: workspace:*
         version: link:../newsletter
+      '@emdashjetpack/social':
+        specifier: workspace:*
+        version: link:../social
       astro:
         specifier: ^7.4.14
         version: 7.4.14(@types/node@22.20.7)(@volar/typescript@2.4.32(typescript@5.9.3))(esbuild@0.28.2)(tsrs@7.1.0-beta.tsrs7)(typescript@5.9.3)(unrun@0.2.39)(yaml@2.9.1)

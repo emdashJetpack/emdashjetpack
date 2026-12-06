@@ -22,12 +22,12 @@ async function dashboardResponse(ctx: PluginContext, config: NewsletterConfig) {
         `Subscribers: ${total}. Confirmed: ${confirmed} · Pending: ${pending} · Unsubscribed: ${unsubscribed}.`,
       ),
       blocks.context(
-        `Publish digest emails confirmed subscribers on the "${config.digest.listId}" list when a post is published in: ${config.digest.collections.join(", ")}.`,
+        `Publish digest queues emails for confirmed subscribers on the "${config.digest.listId}" list when a post is published in: ${config.digest.collections.join(", ")}.`,
       ),
       blocks.form({
         blockId: "newsletter-settings",
         fields: [
-          elements.toggle("digest:enabled", "Send digest email on publish", {
+          elements.toggle("digest:enabled", "Queue digest email on publish", {
             initialValue: config.digest.enabled,
           }),
         ],

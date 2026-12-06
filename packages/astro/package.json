@@ -6,6 +6,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./integration": "./src/integration.ts",
+    "./integration-membership": "./src/integration-membership.ts",
     "./components/*": "./src/components/*"
   },
   "scripts": {

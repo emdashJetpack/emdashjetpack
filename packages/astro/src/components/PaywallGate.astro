@@ -1,0 +1,63 @@
+---
+import { checkMemberAccess, SESSION_COOKIE } from "../membership-session.js";
+
+interface Props {
+  /** Shown when the visitor has no active membership session. */
+  fallbackTitle?: string;
+  fallbackMessage?: string;
+  /** Link to DashCommerce checkout or account (site-specific). */
+  subscribeHref?: string;
+  class?: string;
+}
+
+const {
+  fallbackTitle = "Members only",
+  fallbackMessage = "Subscribe through DashCommerce, then open the link in your subscription email to unlock this content.",
+  subscribeHref = "/",
+  class: className = "",
+} = Astro.props;
+
+const sessionToken = Astro.cookies.get(SESSION_COOKIE)?.value ?? null;
+const hasAccess = await checkMemberAccess(Astro.url.origin, sessionToken);
+---
+
+{
+  hasAccess ? (
+    <div class:list={["jetpack-paywall-gate", className]}>
+      <slot />
+    </div>
+  ) : (
+    <section class:list={["jetpack-paywall-fallback", "band", className]} aria-labelledby="jetpack-paywall-title">
+      <div class="frame">
+        <h2 id="jetpack-paywall-title">{fallbackTitle}</h2>
+        <p>{fallbackMessage}</p>
+        <p class="jetpack-paywall-fallback__hint">
+          After subscribing, use the portal link in your receipt email; it redirects through
+          <code>/jetpack/membership</code> to set your member cookie.
+        </p>
+        {subscribeHref ? (
+          <p>
+            <a class="arrow-link" href={subscribeHref}>View subscription options</a>
+          </p>
+        ) : null}
+      </div>
+    </section>
+  )
+}
+
+<style>
+  .jetpack-paywall-fallback {
+    padding-block: var(--space-xl);
+  }
+  .jetpack-paywall-fallback h2 {
+    margin-block-end: var(--space-sm);
+  }
+  .jetpack-paywall-fallback__hint {
+    margin-block: var(--space-md);
+    font-size: var(--text-sm);
+    color: var(--color-muted);
+  }
+  .jetpack-paywall-fallback code {
+    font-size: 0.9em;
+  }
+</style>

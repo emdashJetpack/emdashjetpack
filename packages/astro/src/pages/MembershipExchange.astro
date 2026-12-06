@@ -1,0 +1,63 @@
+---
+import { JETPACK_MEMBERSHIPS_PLUGIN_ID, pluginPublicBasePath } from "../index.js";
+
+export const prerender = false;
+
+const token = Astro.url.searchParams.get("token")?.trim();
+const redirectTarget = Astro.url.searchParams.get("redirect") ?? "/";
+
+function safeRedirect(path: string): string {
+  if (path.startsWith("/") && !path.startsWith("//")) return path;
+  return "/";
+}
+
+const redirect = safeRedirect(redirectTarget);
+
+if (!token) {
+  return Astro.redirect(redirect);
+}
+
+const sessionUrl = new URL(
+  `${pluginPublicBasePath(JETPACK_MEMBERSHIPS_PLUGIN_ID)}/session`,
+  Astro.url,
+);
+const response = await fetch(sessionUrl, {
+  method: "POST",
+  headers: {
+    Accept: "application/json",
+    "Content-Type": "application/json",
+    Origin: Astro.url.origin,
+  },
+  body: JSON.stringify({ token }),
+});
+
+let sessionToken: string | undefined;
+let maxAge = 60 * 60 * 24 * 7;
+if (response.ok) {
+  const body = (await response.json()) as {
+    success?: boolean;
+    data?: { ok?: boolean; sessionToken?: string; expiresAt?: string };
+  };
+  if (body.success && body.data?.ok && body.data.sessionToken) {
+    sessionToken = body.data.sessionToken;
+    if (body.data.expiresAt) {
+      const seconds = Math.floor(
+        (new Date(body.data.expiresAt).getTime() - Date.now()) / 1000,
+      );
+      if (seconds > 60) maxAge = seconds;
+    }
+  }
+}
+
+if (sessionToken) {
+  Astro.cookies.set("jetpack_member", sessionToken, {
+    path: "/",
+    httpOnly: true,
+    secure: Astro.url.protocol === "https:",
+    sameSite: "lax",
+    maxAge,
+  });
+}
+
+return Astro.redirect(redirect);
+---

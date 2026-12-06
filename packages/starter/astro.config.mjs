@@ -1,9 +1,13 @@
 import cloudflare from "@astrojs/cloudflare";
 import react from "@astrojs/react";
 import { d1, r2 } from "@emdash-cms/cloudflare";
+import jetpackMembershipPages from "@emdashjetpack/astro/integration-membership";
 import jetpackNewsletterPages from "@emdashjetpack/astro/integration";
+import jetpackAi from "@emdashjetpack/ai";
 import jetpackCrm from "@emdashjetpack/crm";
+import jetpackMemberships from "@emdashjetpack/memberships";
 import jetpackNewsletter from "@emdashjetpack/newsletter";
+import jetpackSocial from "@emdashjetpack/social";
 import { defineConfig, fontProviders } from "astro/config";
 import emdash from "emdash/astro";
 import jetpack from "emdashjetpack";
@@ -24,10 +28,18 @@ export default defineConfig({
   integrations: [
     react(),
     jetpackNewsletterPages(),
+    jetpackMembershipPages(),
     emdash({
       database: d1({ binding: "DB", session: "auto", coalesce: true }),
       storage: r2({ binding: "MEDIA" }),
-      sandboxed: [jetpack, jetpackCrm, jetpackNewsletter],
+      sandboxed: [
+        jetpack,
+        jetpackCrm,
+        jetpackNewsletter,
+        jetpackMemberships,
+        jetpackAi,
+        jetpackSocial,
+      ],
       sandboxRunner: "@emdash-cms/cloudflare/sandbox",
     }),
   ],

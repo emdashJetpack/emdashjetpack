@@ -1,0 +1,73 @@
+{
+  "$schema": "../../node_modules/@emdash-cms/plugin-cli/schemas/emdash-plugin.schema.json",
+
+  "slug": "emdashjetpack-ai",
+  "publisher": "did:plc:ldzgvxqlbij5imfwfhbsxyou",
+
+  "license": "MIT",
+  "author": { "name": "Alexander Asomba" },
+  "security": { "email": "alex@theworkflow.dev" },
+  "repo": "https://github.com/emdashJetpack/emdashjetpack",
+
+  "name": "EmDash Jetpack AI",
+  "description": "Editorial copilot and translation workflows (OpenAI, Anthropic, Cloudflare Workers AI, Cloudflare AI Gateway, Google Gemini).",
+
+  "capabilities": [
+    "content:read",
+    "content:write",
+    "media:read",
+    "media:metadata:write",
+    "network:request",
+  ],
+  "allowedHosts": [
+    "api.openai.com",
+    "api.anthropic.com",
+    "api.cloudflare.com",
+    "gateway.ai.cloudflare.com",
+    "generativelanguage.googleapis.com",
+  ],
+  "storage": {
+    "translation_jobs": { "indexes": ["status", "createdAt", "collection", "entryId"] },
+  },
+
+  "admin": {
+    "settingsSchema": {
+      "openaiApiKey": {
+        "label": "OpenAI API key",
+        "description": "Used when the translation provider is OpenAI.",
+        "type": "secret",
+      },
+      "anthropicApiKey": {
+        "label": "Anthropic API key",
+        "description": "Used when the translation provider is Anthropic.",
+        "type": "secret",
+      },
+      "cloudflareApiToken": {
+        "label": "Cloudflare API token",
+        "description": "Workers AI and AI Gateway (cf-aig-authorization). Needs Account → Workers AI or AI Gateway read/use.",
+        "type": "secret",
+      },
+      "googleApiKey": {
+        "label": "Google AI API key",
+        "description": "Direct Google Gemini or AI Gateway google-ai-studio upstream.",
+        "type": "secret",
+      },
+    },
+    "pages": [
+      {
+        "path": "/ai",
+        "label": "Editorial AI",
+        "icon": "sparkles",
+      },
+    ],
+    "editorActions": [
+      {
+        "id": "jetpack_ai_translate",
+        "label": "Create translated draft",
+        "collections": ["posts", "pages"],
+        "route": "editor-translate",
+        "placement": "overflow",
+      },
+    ],
+  },
+}

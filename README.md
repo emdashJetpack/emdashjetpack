@@ -9,6 +9,9 @@ Monorepo for [EmDash CMS](https://emdashcms.com) growth plugins and site compani
 | `packages/link-monitor` (`emdashjetpack-link-monitor`)               | Link catalog + scheduled checks (`network:request:unrestricted`)         |
 | `packages/link-monitor-scoped` (`emdashjetpack-link-monitor-scoped`) | Same behavior, HTTP limited to manifest `allowedHosts`                   |
 | `packages/newsletter` (`emdashjetpack-newsletter`)                   | Double opt-in lists via host `email:send` (no ESP hosts in the manifest) |
+| `packages/memberships` (`emdashjetpack-memberships`)                 | DashCommerce subscription token verification for member access           |
+| `packages/ai` (`emdashjetpack-ai`)                                   | Translation drafts (OpenAI, Anthropic, Workers AI, AI Gateway, Google)   |
+| `packages/social` (`emdashjetpack-social`)                           | Post-publish social syndication queue                                    |
 | `packages/shared`                                                    | Zod contracts and KV key helpers                                         |
 | `packages/astro`                                                     | Astro components + plugin slug helpers                                   |
 | `packages/create`                                                    | `create-emdashjetpack` creates a local Astro site                        |

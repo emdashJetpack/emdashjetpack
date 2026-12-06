@@ -1,0 +1,28 @@
+{
+  "$schema": "../../node_modules/@emdash-cms/plugin-cli/schemas/emdash-plugin.schema.json",
+
+  "slug": "emdashjetpack-social",
+  "publisher": "did:plc:ldzgvxqlbij5imfwfhbsxyou",
+
+  "license": "MIT",
+  "author": { "name": "Alexander Asomba" },
+  "security": { "email": "alex@theworkflow.dev" },
+  "repo": "https://github.com/emdashJetpack/emdashjetpack",
+
+  "name": "EmDash Jetpack Social",
+  "description": "Queue and syndicate published posts to Bluesky, Mastodon, LinkedIn, and X with UTM tagging.",
+
+  "capabilities": ["content:read", "network:request:unrestricted"],
+  "allowedHosts": [],
+  "storage": {},
+
+  "admin": {
+    "pages": [
+      {
+        "path": "/social",
+        "label": "Social",
+        "icon": "share",
+      },
+    ],
+  },
+}

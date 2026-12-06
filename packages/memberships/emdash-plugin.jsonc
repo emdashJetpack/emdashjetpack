@@ -1,0 +1,28 @@
+{
+  "$schema": "../../node_modules/@emdash-cms/plugin-cli/schemas/emdash-plugin.schema.json",
+
+  "slug": "emdashjetpack-memberships",
+  "publisher": "did:plc:ldzgvxqlbij5imfwfhbsxyou",
+
+  "license": "MIT",
+  "author": { "name": "Alexander Asomba" },
+  "security": { "email": "alex@theworkflow.dev" },
+  "repo": "https://github.com/emdashJetpack/emdashjetpack",
+
+  "name": "EmDash Jetpack Memberships",
+  "description": "Verify DashCommerce subscription tokens for member content and paywalls (pairs with @dashcommerce/core).",
+
+  "capabilities": ["network:request:unrestricted"],
+  "allowedHosts": [],
+  "storage": {},
+
+  "admin": {
+    "pages": [
+      {
+        "path": "/memberships",
+        "label": "Memberships",
+        "icon": "lock",
+      },
+    ],
+  },
+}

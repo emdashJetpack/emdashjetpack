@@ -78,6 +78,70 @@ describe("link catalog", () => {
     expect(await host.inspect.kv.get(key)).toBeNull();
   });
 
+  it("groups a broken URL across published entries and links to the editors", async () => {
+    host = await createPluginRuntimeTestHost();
+    await host.actions.plugin.activate();
+    await host.fixtures.collection({
+      slug: "posts",
+      label: "Posts",
+      fields: [
+        { slug: "title", label: "Title", type: "string", required: true },
+        { slug: "body", label: "Body", type: "text" },
+      ],
+    });
+
+    const firstUrl = "https://example.com/shared";
+    const secondUrl = "https://example.com/single";
+    await host.http.respond(firstUrl, new Response(null, { status: 404 }));
+    await host.http.respond(secondUrl, new Response(null, { status: 410 }));
+    const entryIds = [];
+    for (const [title, body] of [
+      ["First", firstUrl],
+      ["Second", `${firstUrl} ${secondUrl}`],
+    ]) {
+      const created = await host.actions.content.create("posts", { data: { title, body } });
+      if (!created.success) throw new Error(created.error.message);
+      const { id } = created.data.item;
+      entryIds.push(id);
+      const result = await host.actions.content.publish("posts", id);
+      expect(result.success).toBe(true);
+    }
+    await host.waitForDeferredTasks();
+
+    const unchecked = await host.admin.loadPage("/link-monitor");
+    expect(unchecked.blocks).toContainEqual(expect.objectContaining({ text: "Unchecked" }));
+    await host.transport.invokeHook("cron", {
+      name: "check-links",
+      scheduledAt: new Date().toISOString(),
+    });
+
+    const page = await host.admin.loadPage("/link-monitor");
+    const rows = page.blocks.filter((block) => block.type === "section");
+    expect(rows.map(({ text }) => text)).toEqual([
+      "https://example.com/shared · HTTP 404 · 2 published entries",
+      "https://example.com/single · HTTP 410 · 1 published entry",
+    ]);
+
+    const details = await host.admin.act("/link-monitor", "entries", { value: { url: firstUrl } });
+    const targets = details.blocks
+      .flatMap((block) => (block.type === "actions" ? block.elements : []))
+      .filter((element) => element.type === "link")
+      .map(({ target }) => target);
+    expect(targets).toEqual(
+      expect.arrayContaining(entryIds.map((id) => ({ kind: "content", collection: "posts", id }))),
+    );
+    expect(targets).toHaveLength(2);
+
+    const unpublished = await host.actions.content.unpublish("posts", entryIds[0]!);
+    expect(unpublished.success).toBe(true);
+    await host.waitForDeferredTasks();
+    const updated = await host.admin.act("/link-monitor", "entries", { value: { url: firstUrl } });
+    expect(updated.blocks).toContainEqual(
+      expect.objectContaining({ elements: [expect.objectContaining({ label: "Second" })] }),
+    );
+    expect(JSON.stringify(updated.blocks)).not.toContain(entryIds[0]);
+  });
+
   it("checks pending links on cron and exposes report", async () => {
     host = await createPluginRuntimeTestHost();
     await host.actions.plugin.activate();

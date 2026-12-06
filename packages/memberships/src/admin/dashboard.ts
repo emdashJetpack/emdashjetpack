@@ -1,0 +1,55 @@
+import { blocks, elements, type BlockInteraction } from "@emdash-cms/blocks/server";
+import { MembershipsConfigSchema, type MembershipsConfig } from "../../../shared/src/index.ts";
+import { pluginRoute, type PluginContext } from "emdash/plugin";
+
+import { loadMembershipsConfig, saveMembershipsConfig } from "../modules/config.js";
+
+function dashboardResponse(config: MembershipsConfig) {
+  const statuses = config.dashcommerce.activeStatuses.join(", ");
+  return {
+    blocks: [
+      blocks.header("Memberships"),
+      blocks.context(
+        `Verifies subscription tokens via DashCommerce (${config.dashcommerce.pluginId}) public routes — install @dashcommerce/core on the same site.`,
+      ),
+      blocks.context(`Treats these subscription statuses as active: ${statuses}.`),
+      blocks.form({
+        blockId: "memberships-settings",
+        fields: [
+          elements.textInput("dashcommerce:pluginId", "DashCommerce plugin id", {
+            initialValue: config.dashcommerce.pluginId,
+          }),
+        ],
+        submit: { label: "Save DashCommerce settings", actionId: "save-memberships" },
+      }),
+    ],
+  };
+}
+
+export const adminRoute = pluginRoute({
+  methods: ["POST"],
+  request: { body: "json" },
+  handler: async (routeCtx, ctx) => {
+    const input = routeCtx.input as BlockInteraction;
+
+    if (input.type === "form_submit" && input.action_id === "save-memberships") {
+      const current = await loadMembershipsConfig(ctx);
+      const pluginId =
+        typeof input.values["dashcommerce:pluginId"] === "string"
+          ? input.values["dashcommerce:pluginId"].trim()
+          : current.dashcommerce.pluginId;
+      const next = MembershipsConfigSchema.parse({
+        ...current,
+        dashcommerce: {
+          ...current.dashcommerce,
+          pluginId: pluginId || "dashcommerce",
+        },
+      });
+      await saveMembershipsConfig(ctx, next);
+      return dashboardResponse(next);
+    }
+
+    const config = await loadMembershipsConfig(ctx);
+    return dashboardResponse(config);
+  },
+});

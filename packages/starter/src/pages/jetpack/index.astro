@@ -3,6 +3,7 @@ export const prerender = false;
 
 import LeadCaptureForm from "@emdashjetpack/astro/components/LeadCaptureForm.astro";
 import NewsletterForm from "@emdashjetpack/astro/components/NewsletterForm.astro";
+import PaywallGate from "@emdashjetpack/astro/components/PaywallGate.astro";
 import Base from "../../layouts/Base.astro";
 ---
 
@@ -29,6 +30,16 @@ import Base from "../../layouts/Base.astro";
 					appears in the dev server log. Open its link to confirm.
 				</p>
 			</section>
+			<section class="jetpack-demo__section" aria-labelledby="jetpack-memberships">
+				<h2 id="jetpack-memberships">Membership paywall</h2>
+				<PaywallGate subscribeHref="/">
+					<p class="jetpack-demo__member-copy">
+						You are viewing member-only copy. In production, wrap premium posts
+						with <code>PaywallGate</code> and link DashCommerce checkout emails to
+						<code>/jetpack/membership?token=…&amp;redirect=/your-post</code>.
+					</p>
+				</PaywallGate>
+			</section>
 		</div>
 	</main>
 </Base>
@@ -53,5 +64,13 @@ import Base from "../../layouts/Base.astro";
 		margin-block-start: var(--space-sm);
 		font-size: var(--text-sm);
 		color: var(--color-muted);
+	}
+	.jetpack-demo__member-copy {
+		margin: 0;
+		color: var(--color-muted);
+		font-size: var(--text-sm);
+	}
+	.jetpack-demo__member-copy code {
+		font-size: 0.9em;
 	}
 </style>

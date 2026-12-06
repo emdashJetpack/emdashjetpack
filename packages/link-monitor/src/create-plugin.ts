@@ -3,6 +3,7 @@ import { pluginRoute } from "emdash/plugin";
 
 import { backfillPublishedEntries } from "../../shared/src/backfill.ts";
 
+import { createReportRoute } from "./admin/report.js";
 import {
   drainPendingLinkChecks,
   enqueueUrls,
@@ -82,6 +83,7 @@ export function createLinkMonitorPlugin(networkPolicy: LinkMonitorNetworkPolicy)
       },
     },
     routes: {
+      admin: createReportRoute(networkPolicy),
       catalog: pluginRoute({
         public: true,
         methods: ["GET"],

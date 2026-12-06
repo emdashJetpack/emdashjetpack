@@ -7,7 +7,12 @@ import {
   SubscriberRecordSchema,
 } from "../../shared/src/index.ts";
 import { adminRoute } from "./admin/dashboard.js";
-import { sendPublishDigest } from "./modules/digest.js";
+import {
+  deliverPublishDigests,
+  DIGEST_TASK,
+  enqueuePublishDigest,
+  schedulePublishDigests,
+} from "./modules/digest.js";
 import {
   subscribers,
   subscriptionActionRoute,
@@ -17,8 +22,13 @@ import {
 
 const plugin: SandboxedPlugin = {
   hooks: {
-    "content:afterPublish": async (event, ctx) => {
-      await sendPublishDigest(ctx, event);
+    "plugin:activate": (_event, ctx) => schedulePublishDigests(ctx),
+    "plugin:deactivate": async (_event, ctx) => {
+      await ctx.cron?.cancel(DIGEST_TASK);
+    },
+    "content:afterPublish": (event, ctx) => enqueuePublishDigest(ctx, event),
+    cron: async ({ name }, ctx) => {
+      if (name === DIGEST_TASK) await deliverPublishDigests(ctx);
     },
   },
   routes: {

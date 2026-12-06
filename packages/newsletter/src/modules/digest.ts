@@ -1,74 +1,182 @@
+import type { StorageCollection } from "emdash";
 import type { ContentStateChangeEvent, PluginContext } from "emdash/plugin";
 
-import type { SubscriberRecord } from "../../../shared/src/schemas.ts";
+import { sha256Hex, SubscriberRecordSchema } from "../../../shared/src/index.ts";
 import { loadNewsletterConfig } from "./config.js";
 import { subscribers, subscriptionLink } from "./subscription-links.js";
 
-function contentString(content: Record<string, unknown>, key: string): string | undefined {
-  const value = content[key];
-  return typeof value === "string" ? value : undefined;
+export const DIGEST_TASK = "send-publish-digests";
+const BATCH_SIZE = 5;
+const MAX_ATTEMPTS = 3;
+const BATCH_CLAIM_MS = 120_000;
+
+interface PendingRecipient {
+  id: string;
+  attempts: number;
 }
 
-export async function sendPublishDigest(
+interface DigestJob {
+  collection: string;
+  entryId: string;
+  title: string;
+  listId: string;
+  createdAt: string;
+  status: "queued" | "completed";
+  claimedUntil: number;
+  pending: PendingRecipient[];
+  inFlight: PendingRecipient | null;
+  sent: number;
+  failed: number;
+  skipped: number;
+  uncertain: number;
+}
+
+function jobs(ctx: PluginContext): StorageCollection<DigestJob> {
+  return ctx.storage.digest_jobs as StorageCollection<DigestJob>;
+}
+
+export async function schedulePublishDigests(ctx: PluginContext): Promise<void> {
+  await ctx.cron?.schedule(DIGEST_TASK, { schedule: "* * * * *" });
+}
+
+export async function enqueuePublishDigest(
   ctx: PluginContext,
   event: ContentStateChangeEvent,
 ): Promise<void> {
-  const config = await loadNewsletterConfig(ctx);
-  const digest = config.digest;
-  if (!digest.enabled) return;
-  if (!digest.collections.includes(event.collection)) return;
-  if (!ctx.email) {
-    ctx.log.warn("newsletter digest skipped: no email provider");
-    return;
-  }
-  if (!ctx.content?.getPublicUrl) {
-    ctx.log.warn("newsletter digest skipped: content access unavailable");
-    return;
+  const { digest } = await loadNewsletterConfig(ctx);
+  const { collection, content } = event;
+  if (!digest.enabled || !digest.collections.includes(collection)) return;
+  if (typeof content.id !== "string" || !content.id) return;
+
+  // An already-active installation can receive this hook without reactivation after an update.
+  if (ctx.cron && !(await ctx.cron.list()).some(({ name }) => name === DIGEST_TASK)) {
+    await schedulePublishDigests(ctx);
   }
 
-  const id = contentString(event.content, "id");
-  if (!id) return;
-
-  const fieldData =
-    typeof event.content.data === "object" &&
-    event.content.data !== null &&
-    !Array.isArray(event.content.data)
-      ? (event.content.data as Record<string, unknown>)
-      : {};
-
-  const title =
-    contentString(fieldData, "title") ?? contentString(event.content, "title") ?? "New post";
-  const publicUrl = await ctx.content.getPublicUrl(event.collection, id);
-  if (!publicUrl) return;
-
-  const collection = subscribers(ctx);
-  const confirmed = await collection.query({
+  const { items } = await subscribers(ctx).query({
     where: { status: "confirmed", listId: digest.listId },
     limit: digest.maxRecipients,
   });
-  if (confirmed.items.length === 0) return;
+  if (items.length === 0) return;
 
-  const siteName = ctx.site.name || "this site";
-  const text = `${siteName} published: ${title}\n\n${publicUrl}\n`;
+  const title = (content.data as { title?: unknown } | undefined)?.title ?? content.title;
+  const id = await sha256Hex(
+    JSON.stringify([collection, content.id, content.publishedAt ?? null, content.version ?? null]),
+  );
+  await jobs(ctx).compareAndSet(id, null, {
+    collection,
+    entryId: content.id,
+    title: typeof title === "string" ? title : "New post",
+    listId: digest.listId,
+    createdAt: new Date().toISOString(),
+    status: "queued",
+    claimedUntil: 0,
+    pending: items.map(({ id }) => ({ id, attempts: 0 })),
+    inFlight: null,
+    sent: 0,
+    failed: 0,
+    skipped: 0,
+    uncertain: 0,
+  });
+}
 
-  for (const row of confirmed.items) {
-    const record = row.data as SubscriberRecord;
-    const unsubscribeUrl = subscriptionLink(
-      ctx,
-      "unsubscribe",
-      record.unsubscribeToken,
-      URL.canParse(publicUrl) ? publicUrl : undefined,
-    );
-    await ctx.email.send({
-      to: record.email,
-      subject: `New on ${siteName}: ${title}`,
-      text: `${text}\nUnsubscribe: ${unsubscribeUrl}\n`,
-    });
+export async function deliverPublishDigests(ctx: PluginContext): Promise<void> {
+  const { email, content } = ctx;
+  if (!email || !content?.getPublicUrl || !(await loadNewsletterConfig(ctx)).digest.enabled) return;
+
+  const queue = jobs(ctx);
+  const now = Date.now();
+  const {
+    items: [item],
+  } = await queue.query({
+    where: { status: "queued", claimedUntil: { lte: now } },
+    orderBy: { createdAt: "asc" },
+    limit: 1,
+  });
+  if (!item) return;
+
+  const { id } = item;
+  const current = await queue.getVersioned(id);
+  if (!current || current.value.status !== "queued" || current.value.claimedUntil > now) return;
+
+  const job = current.value;
+  job.claimedUntil = now + BATCH_CLAIM_MS;
+  const claim = await queue.compareAndSet(id, current.revision, job);
+  if (!claim.applied) return;
+
+  // Every checkpoint is fenced by the current storage revision.
+  let revision = claim.revision;
+  async function saveProgress() {
+    const result = await queue.compareAndSet(id, revision, job);
+    if (!result.applied) throw new Error("Newsletter digest batch claim changed.");
+    revision = result.revision;
   }
 
-  ctx.log.debug("newsletter digest sent", {
-    collection: event.collection,
-    id,
-    recipients: confirmed.items.length,
-  });
+  if (job.inFlight) {
+    // The host email API has no idempotency key. An interrupted send has an unknown outcome.
+    job.uncertain += 1;
+    job.inFlight = null;
+    await saveProgress();
+  }
+
+  const publicUrl = await content.getPublicUrl(job.collection, job.entryId);
+  if (!publicUrl) {
+    job.skipped += job.pending.length;
+    job.pending = [];
+  }
+
+  const batch = job.pending.slice(0, BATCH_SIZE);
+  for (const recipient of batch) {
+    const subscriber = SubscriberRecordSchema.safeParse(await subscribers(ctx).get(recipient.id));
+    job.pending.shift();
+    if (
+      !publicUrl ||
+      !subscriber.success ||
+      subscriber.data.status !== "confirmed" ||
+      subscriber.data.listId !== job.listId
+    ) {
+      job.skipped += 1;
+      await saveProgress();
+      continue;
+    }
+
+    const siteName = ctx.site.name || "this site";
+    const unsubscribe = subscriptionLink(
+      ctx,
+      "unsubscribe",
+      subscriber.data.unsubscribeToken,
+      URL.canParse(publicUrl) ? publicUrl : undefined,
+    );
+    const message = {
+      to: subscriber.data.email,
+      subject: `New on ${siteName}: ${job.title}`,
+      text: `${siteName} published: ${job.title}\n\n${publicUrl}\n\nUnsubscribe: ${unsubscribe}\n`,
+    };
+
+    recipient.attempts += 1;
+    job.inFlight = recipient;
+    await saveProgress();
+    try {
+      await email.send(message);
+      job.sent += 1;
+    } catch {
+      if (recipient.attempts < MAX_ATTEMPTS) job.pending.push(recipient);
+      else job.failed += 1;
+    }
+    job.inFlight = null;
+    await saveProgress();
+  }
+
+  job.claimedUntil = 0;
+  if (job.pending.length === 0) job.status = "completed";
+  await saveProgress();
+  if (job.status === "completed" && (job.failed || job.uncertain)) {
+    ctx.log.warn("Newsletter digest completed with delivery issues", {
+      collection: job.collection,
+      entryId: job.entryId,
+      sent: job.sent,
+      failed: job.failed,
+      uncertain: job.uncertain,
+    });
+  }
 }
