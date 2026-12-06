@@ -1,20 +1,18 @@
 {
-	"name": "@emdashjetpack/astro",
-	"version": "0.1.0",
-	"private": true,
-	"type": "module",
-	"exports": {
-		".": "./src/index.ts",
-		"./components/*": "./src/components/*"
-	},
-	"scripts": {
-		"typecheck": "tsc -p tsconfig.json --noEmit"
-	},
-	"peerDependencies": {
-		"astro": "^5.0.0",
-		"emdash": ">=1.6.0"
-	},
-	"dependencies": {
-		"@emdashjetpack/shared": "workspace:*"
-	}
+  "name": "@emdashjetpack/astro",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./integration": "./src/integration.ts",
+    "./components/*": "./src/components/*"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "peerDependencies": {
+    "astro": "^6.0.0 || ^7.0.0",
+    "emdash": "^1.6.0"
+  }
 }

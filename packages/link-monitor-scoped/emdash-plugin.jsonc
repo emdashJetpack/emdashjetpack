@@ -1,18 +1,18 @@
 {
-	"$schema": "../../node_modules/@emdash-cms/plugin-cli/schemas/emdash-plugin.schema.json",
+  "$schema": "../../node_modules/@emdash-cms/plugin-cli/schemas/emdash-plugin.schema.json",
 
-	"slug": "emdashjetpack-link-monitor-scoped",
-	"publisher": "did:plc:ldzgvxqlbij5imfwfhbsxyou",
+  "slug": "emdashjetpack-link-monitor-scoped",
+  "publisher": "did:plc:ldzgvxqlbij5imfwfhbsxyou",
 
-	"license": "MIT",
-	"author": { "name": "Alexander Asomba" },
-	"security": { "email": "alex@theworkflow.dev" },
-	"repo": "https://github.com/emdashJetpack/emdashjetpack",
+  "license": "MIT",
+  "author": { "name": "Alexander Asomba" },
+  "security": { "email": "alex@theworkflow.dev" },
+  "repo": "https://github.com/emdashJetpack/emdashjetpack",
 
-	"name": "EmDash Jetpack Link Monitor (scoped)",
-	"description": "Link catalog and HTTP checks limited to declared allowedHosts (stricter trust contract than the unrestricted monitor).",
+  "name": "EmDash Jetpack Link Monitor (scoped)",
+  "description": "Link catalog and HTTP checks limited to declared allowedHosts (stricter trust contract than the unrestricted monitor).",
 
-	"capabilities": ["content:read", "network:request"],
-	"allowedHosts": ["example.com", "other.test"],
-	"storage": {}
+  "capabilities": ["content:read", "schema:read", "network:request"],
+  "allowedHosts": ["example.com", "other.test"],
+  "storage": {},
 }

@@ -1,0 +1,32 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "emdashjetpack-starter",
+  "main": "./src/worker.ts",
+  "compatibility_date": "2026-02-24",
+  "compatibility_flags": ["nodejs_compat"],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "emdashjetpack-starter",
+    },
+  ],
+  "r2_buckets": [
+    {
+      "binding": "MEDIA",
+      "bucket_name": "emdashjetpack-starter-media",
+    },
+  ],
+  // Co-editing rooms, one Durable Object per entry being edited
+  "durable_objects": {
+    "bindings": [{ "name": "EMDASH_ROOMS", "class_name": "EmDashRoom" }],
+  },
+  "exports": {
+    "EmDashRoom": { "type": "durable-object", "storage": "sqlite" },
+  },
+  // Sandboxed Jetpack plugins require Worker Loader (Workers paid plan).
+  "worker_loaders": [{ "binding": "LOADER" }],
+  // General maintenance cron trigger
+  "triggers": {
+    "crons": ["* * * * *"],
+  },
+}

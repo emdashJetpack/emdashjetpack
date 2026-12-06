@@ -1,0 +1,19 @@
+{
+  "$comment": "Pinned toolchains for cross-version plugin tests (see dashcommerce compatibility-matrix). Add a row after you verify a release line.",
+  "profiles": [
+    {
+      "id": "emdash-1.6",
+      "emdash": "1.6.0",
+      "pluginCli": "0.13.7",
+      "pluginTest": "0.2.13",
+      "blocks": "1.6.0"
+    },
+    {
+      "id": "emdash-1.7",
+      "emdash": "1.7.0",
+      "pluginCli": "0.13.8",
+      "pluginTest": "0.2.14",
+      "blocks": "1.7.0"
+    }
+  ]
+}

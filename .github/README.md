@@ -1,0 +1,18 @@
+# GitHub automation
+
+Push and pull request workflows are opt-in. Each workflow also supports **Run workflow** in GitHub Actions.
+
+| Workflow             | Opt-in variable for automatic runs | Local command                              |
+| -------------------- | ---------------------------------- | ------------------------------------------ |
+| CI                   | `ENABLE_GITHUB_CI=true`            | `pnpm run ci`                              |
+| Compatibility matrix | `ENABLE_GITHUB_CI=true`            | `pnpm run test:matrix`                     |
+| Version packages     | `ENABLE_GITHUB_CI=true`            | `pnpm run version-packages`                |
+| GitHub release notes | `ENABLE_GITHUB_RELEASES=true`      | `pnpm run release:notes` previews the plan |
+
+Set variables under **Settings → Secrets and variables → Actions**. CI runs the manifest, typecheck, Workerd, bundle, build, and starter smoke gates. The compatibility workflow reads the [same profiles as the local runner](../compatibility/emdash-versions.json).
+
+## Versioning and GitHub Releases
+
+The version workflow opens a Version Packages PR. After the version changes land on `main`, GitHub release notes checks the registry bundles and records a release per changed plugin. Tags include the plugin slug, for example `emdashjetpack-newsletter-v0.4.0`. Notes come from that package’s changelog. A retry skips existing releases and uses an existing tag only when it points to the matching package version.
+
+A manual run on `main` checks all current plugin versions with changelogs so it can recover a missed release. GitHub release notes record source versions. The [registry publication and verification steps](../.changeset/README.md#registry-publication) run separately.

@@ -1,23 +1,37 @@
 {
-	"name": "emdashjetpack-monorepo",
-	"private": true,
-	"type": "module",
-	"packageManager": "pnpm@12.26.0",
-	"scripts": {
-		"build": "pnpm --filter @emdashjetpack/shared build && pnpm -r --filter \"./packages/*\" --filter \"!@emdashjetpack/shared\" build",
-		"typecheck": "pnpm -r typecheck",
-		"validate": "pnpm -r --filter \"./packages/*\" --filter \"!@emdashjetpack/shared\" --filter \"!@emdashjetpack/astro\" --filter \"!create-emdashjetpack\" --filter \"!@emdashjetpack/starter\" validate",
-		"test": "pnpm --filter emdashjetpack test && pnpm --filter @emdashjetpack/crm test && pnpm --filter @emdashjetpack/link-monitor test && pnpm --filter @emdashjetpack/link-monitor-scoped test && pnpm --filter @emdashjetpack/newsletter test",
-		"changeset": "changeset",
-		"version-packages": "changeset version && pnpm install --lockfile-only"
-	},
-	"devDependencies": {
-		"@changesets/cli": "^2.31.1",
-		"@emdash-cms/plugin-cli": "0.13.8",
-		"@emdash-cms/plugin-test": "^0.2.14",
-		"@types/node": "^22.10.0",
-		"emdash": "^1.7.0",
-		"typescript": "~5.9.3",
-		"vitest": "^4.1.12"
-	}
+  "name": "emdashjetpack-monorepo",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "pnpm --filter @emdashjetpack/shared build && pnpm -r --filter \"./packages/*\" --filter \"!@emdashjetpack/shared\" build",
+    "typecheck": "pnpm -r typecheck",
+    "validate": "pnpm -r --filter \"./packages/*\" --filter \"!@emdashjetpack/shared\" --filter \"!@emdashjetpack/astro\" --filter \"!create-emdashjetpack\" --filter \"!@emdashjetpack/starter\" validate",
+    "test": "pnpm --filter emdashjetpack test && pnpm --filter @emdashjetpack/crm test && pnpm --filter @emdashjetpack/link-monitor test && pnpm --filter @emdashjetpack/link-monitor-scoped test && pnpm --filter @emdashjetpack/newsletter test",
+    "ci": "bash scripts/ci.sh",
+    "validate:bundles": "node scripts/check-plugin-bundles.mjs",
+    "test:starter": "node scripts/smoke-starter.mjs",
+    "starter:pack": "node scripts/pack-starter.mjs",
+    "release:notes": "node scripts/github-releases.mjs",
+    "release:registry": "node scripts/check-registry-release.mjs",
+    "test:matrix": "bash scripts/test-emdash-matrix.sh",
+    "changeset": "changeset",
+    "version-packages": "changeset version && pnpm install --lockfile-only",
+    "release": "pnpm run ci",
+    "prepare": "vp config"
+  },
+  "devDependencies": {
+    "@changesets/changelog-github": "^0.5.2",
+    "@changesets/cli": "^2.31.1",
+    "@emdash-cms/plugin-cli": "0.13.8",
+    "@emdash-cms/plugin-test": "^0.2.14",
+    "@types/node": "^22.20.7",
+    "emdash": "^1.7.0",
+    "typescript": "~5.9.3",
+    "vite-plus": "catalog:",
+    "vitest": "catalog:"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "packageManager": "pnpm@12.26.0"
 }

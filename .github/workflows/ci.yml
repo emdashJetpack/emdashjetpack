@@ -1,22 +1,38 @@
+# Optional hosted CI — does not run unless you enable it (saves Actions minutes).
+#
+# - Manual: Actions → CI → Run workflow
+# - Always on push/PR: Settings → Secrets and variables → Actions → Variables
+#   Add ENABLE_GITHUB_CI = true
 name: CI
 
 on:
+  workflow_dispatch:
   push:
     branches: [main]
   pull_request:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   verify:
+    name: Typecheck + test + build
+    if: github.event_name == 'workflow_dispatch' || vars.ENABLE_GITHUB_CI == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
       - uses: pnpm/action-setup@v4
+
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: "22"
           cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter @emdashjetpack/shared build
-      - run: pnpm run validate
-      - run: pnpm run test
-      - run: pnpm run build
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Local CI gate
+        run: pnpm run ci

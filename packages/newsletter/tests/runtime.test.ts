@@ -1,114 +1,132 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vite-plus/test";
 
-import {
-	createPluginRuntimeTestHost,
-	type PluginRuntimeTestHost,
-} from "@emdash-cms/plugin-test";
+import { createPluginRuntimeTestHost, type PluginRuntimeTestHost } from "@emdash-cms/plugin-test";
 
 import { STORAGE_KEYS } from "../../shared/src/index.ts";
 
 let host: PluginRuntimeTestHost | undefined;
 
 afterEach(async () => {
-	await host?.dispose();
-	host = undefined;
+  await host?.dispose();
+  host = undefined;
 });
 
+async function subscribe(host: PluginRuntimeTestHost, email: string) {
+  const response = await host.actions.routes.request("subscribe", {
+    headers: { Origin: "https://plugin.test" },
+    body: { email, listId: "default" },
+  });
+  expect(response.status).toBe(200);
+  expect(await response.json()).toEqual({ success: true, data: { ok: true, status: "pending" } });
+
+  const messages = await host.inspect.email();
+  const url = String(messages.at(-1)?.text).match(/https:\/\/[^\s]+/)?.[0];
+  if (!url) throw new Error("Confirmation email did not contain a link");
+  return url;
+}
+
+function submitAction(host: PluginRuntimeTestHost, action: string, token: string) {
+  return host.actions.routes.request("subscription-action", {
+    headers: { Origin: "https://plugin.test" },
+    rawBody: new URLSearchParams({ action, token }),
+  });
+}
+
 describe("double opt-in", () => {
-	it("subscribes, sends confirm email, and confirms via token", async () => {
-		host = await createPluginRuntimeTestHost();
-		await host.actions.plugin.activate();
+  it("keeps email link visits read-only and confirms only the current token on POST", async () => {
+    host = await createPluginRuntimeTestHost();
+    await host.actions.plugin.activate();
 
-		const subscribed = await host.transport.invokeRoute("subscribe", {
-			email: "reader@example.com",
-			listId: "default",
-		});
-		expect(subscribed).toEqual({ ok: true, status: "pending" });
+    const first = new URL(await subscribe(host, "reader@example.com"));
+    const latest = new URL(await subscribe(host, "reader@example.com"));
+    const visit = await host.actions.routes.request("confirm", { method: "GET", url: latest.href });
+    expect(visit.status).toBe(303);
+    expect(visit.headers.get("Location")).toMatch(/^\/jetpack\/newsletter\?action=confirm/);
 
-		const pending = await host.inspect.storage.list<{ email: string; status: string }>(
-			"subscribers",
-		);
-		expect(pending).toHaveLength(1);
-		expect(pending[0]?.data.status).toBe("pending");
+    const pending = await host.inspect.storage.list<{ status: string; unsubscribeToken: string }>(
+      "subscribers",
+    );
+    expect(pending).toHaveLength(1);
+    expect(pending[0]?.data.status).toBe("pending");
 
-		const messages = await host.inspect.email();
-		expect(messages.length).toBeGreaterThanOrEqual(1);
-		const text = String((messages[0] as { text?: string }).text ?? "");
-		const match = text.match(/token=([a-f0-9]+)/);
-		expect(match?.[1]).toBeTruthy();
-		const token = match![1]!;
+    const superseded = await submitAction(host, "confirm", first.searchParams.get("token")!);
+    expect(superseded.headers.get("Location")).toBe("/jetpack/newsletter?result=invalid");
+    const confirmed = await submitAction(host, "confirm", latest.searchParams.get("token")!);
+    expect(confirmed.status).toBe(303);
+    expect(confirmed.headers.get("Location")).toBe("/jetpack/newsletter?result=confirmed");
+    expect(await host.inspect.storage.get("subscribers", pending[0]!.id)).toMatchObject({
+      status: "confirmed",
+    });
 
-		const confirmed = await host.transport.invokeRoute(
-			"confirm",
-			{ token },
-			{ method: "GET" },
-		);
-		expect(confirmed).toEqual({ ok: true, status: "confirmed" });
+    const unsubscribeToken = pending[0]!.data.unsubscribeToken;
+    await host.actions.routes.request("unsubscribe", {
+      method: "GET",
+      url: `https://plugin.test/_emdash/api/plugins/emdashjetpack-newsletter/unsubscribe?token=${unsubscribeToken}`,
+    });
+    expect(await host.inspect.storage.get("subscribers", pending[0]!.id)).toMatchObject({
+      status: "confirmed",
+    });
+    const unsubscribed = await submitAction(host, "unsubscribe", unsubscribeToken);
+    expect(unsubscribed.headers.get("Location")).toBe("/jetpack/newsletter?result=unsubscribed");
+    expect(await host.inspect.storage.get("subscribers", pending[0]!.id)).toMatchObject({
+      status: "unsubscribed",
+    });
+  });
 
-		const rows = await host.inspect.storage.list<{ status: string }>("subscribers");
-		expect(rows[0]?.data.status).toBe("confirmed");
-	});
+  it("renders the newsletter admin dashboard", async () => {
+    host = await createPluginRuntimeTestHost();
+    await host.actions.plugin.activate();
 
-	it("renders the newsletter admin dashboard", async () => {
-		host = await createPluginRuntimeTestHost();
-		await host.actions.plugin.activate();
+    await host.transport.invokeRoute("subscribe", {
+      email: "admin-test@example.com",
+      listId: "default",
+    });
 
-		await host.transport.invokeRoute("subscribe", {
-			email: "admin-test@example.com",
-			listId: "default",
-		});
+    const page = await host.admin.loadPage("/newsletter");
+    expect(page.blocks.some((block) => block.type === "header")).toBe(true);
+    const context = page.blocks
+      .filter((block) => block.type === "context")
+      .map((block) => String((block as { text?: string }).text ?? ""));
+    expect(context.join(" ")).toMatch(/Pending/);
+  });
 
-		const page = await host.admin.loadPage("/newsletter");
-		expect(page.blocks.some((block) => block.type === "header")).toBe(true);
-		const context = page.blocks
-			.filter((block) => block.type === "context")
-			.map((block) => String((block as { text?: string }).text ?? ""));
-		expect(context.join(" ")).toMatch(/Pending/);
-	});
+  it("sends a digest email to confirmed subscribers on publish", async () => {
+    host = await createPluginRuntimeTestHost();
+    await host.actions.plugin.activate();
+    await host.fixtures.collection({
+      slug: "posts",
+      label: "Posts",
+      fields: [{ slug: "title", label: "Title", type: "string", required: true }],
+    });
 
-	it("sends a digest email to confirmed subscribers on publish", async () => {
-		host = await createPluginRuntimeTestHost();
-		await host.actions.plugin.activate();
-		await host.fixtures.collection({
-			slug: "posts",
-			label: "Posts",
-			fields: [{ slug: "title", label: "Title", type: "string", required: true }],
-		});
+    await host.fixtures.plugin.kv(STORAGE_KEYS.newsletterConfig(), {
+      digest: {
+        enabled: true,
+        collections: ["posts"],
+        listId: "default",
+        maxRecipients: 50,
+      },
+    });
 
-		await host.fixtures.plugin.kv(STORAGE_KEYS.newsletterConfig(), {
-			digest: {
-				enabled: true,
-				collections: ["posts"],
-				listId: "default",
-				maxRecipients: 50,
-			},
-		});
+    const url = new URL(await subscribe(host, "digest@example.com"));
+    const confirmed = await submitAction(host, "confirm", url.searchParams.get("token")!);
+    expect(confirmed.headers.get("Location")).toBe("/jetpack/newsletter?result=confirmed");
 
-		await host.transport.invokeRoute("subscribe", {
-			email: "digest@example.com",
-			listId: "default",
-		});
-		const messagesAfterSubscribe = await host.inspect.email();
-		const confirmBody = String((messagesAfterSubscribe[0] as { text?: string }).text ?? "");
-		const token = confirmBody.match(/token=([a-f0-9]+)/)?.[1];
-		expect(token).toBeTruthy();
-		await host.transport.invokeRoute("confirm", { token }, { method: "GET" });
+    const created = await host.actions.content.create("posts", {
+      data: { title: "Digest me" },
+    });
+    if (!created.success) throw new Error(created.error.message);
+    const entryId = created.data.item.id;
+    const published = await host.actions.content.publish("posts", entryId);
+    if (!published.success) throw new Error(published.error.message);
+    await host.waitForDeferredTasks();
 
-		const created = await host.actions.content.create("posts", {
-			data: { title: "Digest me" },
-		});
-		if (!created.success) throw new Error(created.error.message);
-		const entryId = created.data.item.id;
-		const published = await host.actions.content.publish("posts", entryId);
-		if (!published.success) throw new Error(published.error.message);
-		await host.waitForDeferredTasks();
-
-		const messages = await host.inspect.email();
-		const digest = messages.find(
-			(message) =>
-				String((message as { to?: string }).to ?? "") === "digest@example.com" &&
-				String((message as { subject?: string }).subject ?? "").includes("Digest me"),
-		);
-		expect(digest).toBeTruthy();
-	});
+    const messages = await host.inspect.email();
+    const digest = messages.find(
+      (message) =>
+        String((message as { to?: string }).to ?? "") === "digest@example.com" &&
+        String((message as { subject?: string }).subject ?? "").includes("Digest me"),
+    );
+    expect(String(digest?.text)).toMatch(/Unsubscribe: https:\/\//);
+  });
 });

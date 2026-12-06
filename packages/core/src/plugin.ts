@@ -2,25 +2,43 @@ import type { SandboxedPlugin } from "emdash/plugin";
 
 import { adminRoute } from "./admin/dashboard.js";
 import { beaconRoute } from "./modules/analytics.js";
-import { indexPublishedEntry, relatedRoute } from "./modules/related-posts.js";
+import {
+  backfillRelatedPosts,
+  indexPublishedEntry,
+  RELATED_BACKFILL_TASK,
+  relatedRoute,
+  removeRelatedEntry,
+} from "./modules/related-posts.js";
 
 const plugin: SandboxedPlugin = {
-	hooks: {
-		"content:afterPublish": async (event, ctx) => {
-			await indexPublishedEntry(ctx, event);
-		},
-	},
-	routes: {
-		admin: adminRoute,
-		beacon: beaconRoute,
-		related: relatedRoute,
-		health: {
-			handler: async (_routeCtx, ctx) => ({
-				ok: true,
-				pluginId: ctx.plugin.id,
-			}),
-		},
-	},
+  hooks: {
+    "plugin:activate": async (_event, ctx) => {
+      await ctx.cron?.schedule(RELATED_BACKFILL_TASK, { schedule: "*/5 * * * *" });
+    },
+    "plugin:deactivate": async (_event, ctx) => {
+      await ctx.cron?.cancel(RELATED_BACKFILL_TASK);
+    },
+    "content:afterPublish": (event, ctx) => indexPublishedEntry(ctx, event),
+    "content:afterUnpublish": async ({ collection, content }, ctx) => {
+      if (typeof content.id === "string") await removeRelatedEntry(ctx, collection, content.id);
+    },
+    "content:afterDelete": async ({ collection, id }, ctx) =>
+      removeRelatedEntry(ctx, collection, id),
+    cron: async ({ name }, ctx) => {
+      if (name === RELATED_BACKFILL_TASK) await backfillRelatedPosts(ctx);
+    },
+  },
+  routes: {
+    admin: adminRoute,
+    beacon: beaconRoute,
+    related: relatedRoute,
+    health: {
+      handler: async (_routeCtx, ctx) => ({
+        ok: true,
+        pluginId: ctx.plugin.id,
+      }),
+    },
+  },
 };
 
 export default plugin;

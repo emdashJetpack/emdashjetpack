@@ -1,0 +1,48 @@
+name: Compatibility matrix
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: compat-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  profiles:
+    if: github.event_name == 'workflow_dispatch' || vars.ENABLE_GITHUB_CI == 'true'
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.profiles.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - id: profiles
+        run: echo "matrix=$(node scripts/test-emdash-matrix.mjs --github-matrix)" >> "$GITHUB_OUTPUT"
+
+  matrix:
+    name: Plugins on EmDash ${{ matrix.emdash }}
+    needs: profiles
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.profiles.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: pnpm
+      - name: Test isolated EmDash profile
+        env:
+          EMDASH_PROFILE: ${{ matrix.id }}
+        run: node scripts/test-emdash-matrix.mjs "$EMDASH_PROFILE"

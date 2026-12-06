@@ -10,5 +10,7 @@ export const JETPACK_NEWSLETTER_PLUGIN_ID = "emdashjetpack-newsletter";
 
 /** Public HTTP prefix for a plugin route namespace (matches `slug` in emdash-plugin.jsonc). */
 export function pluginPublicBasePath(slug: string): string {
-	return `/_emdash/plugins/${slug}`;
+  return `/_emdash/api/plugins/${slug}`;
 }
+
+export { fetchJetpackRelatedPosts, type JetpackRelatedItem } from "./related-posts.js";

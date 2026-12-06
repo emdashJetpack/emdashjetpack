@@ -3,14 +3,15 @@ import { NewsletterConfigSchema, type NewsletterConfig } from "../../../shared/s
 import type { PluginContext } from "emdash/plugin";
 
 export async function loadNewsletterConfig(ctx: PluginContext): Promise<NewsletterConfig> {
-	const raw = await ctx.kv.get<unknown>(STORAGE_KEYS.newsletterConfig());
-	const parsed = NewsletterConfigSchema.safeParse(raw ?? {});
-	return parsed.success ? parsed.data : NewsletterConfigSchema.parse({});
+  const key = STORAGE_KEYS.newsletterConfig();
+  const raw = (await ctx.settings.get<unknown>(key)) ?? (await ctx.kv.get<unknown>(key));
+  const parsed = NewsletterConfigSchema.safeParse(raw ?? {});
+  return parsed.success ? parsed.data : NewsletterConfigSchema.parse({});
 }
 
 export async function saveNewsletterConfig(
-	ctx: PluginContext,
-	config: NewsletterConfig,
+  ctx: PluginContext,
+  config: NewsletterConfig,
 ): Promise<void> {
-	await ctx.kv.set(STORAGE_KEYS.newsletterConfig(), NewsletterConfigSchema.parse(config));
+  await ctx.settings.set(STORAGE_KEYS.newsletterConfig(), NewsletterConfigSchema.parse(config));
 }

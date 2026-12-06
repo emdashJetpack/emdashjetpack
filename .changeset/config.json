@@ -1,17 +1,19 @@
 {
-	"$schema": "https://unpkg.com/@changesets/config@3.1.2/schema.json",
-	"changelog": "@changesets/cli/changelog",
-	"commit": false,
-	"fixed": [],
-	"linked": [],
-	"access": "restricted",
-	"baseBranch": "main",
-	"updateInternalDependencies": "patch",
-	"ignore": [
-		"emdashjetpack-monorepo",
-		"@emdashjetpack/shared",
-		"@emdashjetpack/astro",
-		"@emdashjetpack/starter",
-		"create-emdashjetpack"
-	]
+  "$schema": "https://unpkg.com/@changesets/config@3.1.2/schema.json",
+  "changelog": ["@changesets/changelog-github", { "repo": "emdashJetpack/emdashjetpack" }],
+  "commit": false,
+  "fixed": [],
+  "linked": [],
+  "access": "restricted",
+  "baseBranch": "main",
+  "updateInternalDependencies": "patch",
+  "ignore": [
+    "@emdashjetpack/shared",
+    "@emdashjetpack/astro",
+    "@emdashjetpack/starter",
+    "create-emdashjetpack"
+  ],
+  "___experimentalUnsafeOptions_WILL_CHANGE_IN_PATCH": {
+    "onlyUpdatePeerDependentsWhenOutOfRange": true
+  }
 }

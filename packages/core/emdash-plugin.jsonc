@@ -1,28 +1,28 @@
 {
-	"$schema": "../../node_modules/@emdash-cms/plugin-cli/schemas/emdash-plugin.schema.json",
+  "$schema": "../../node_modules/@emdash-cms/plugin-cli/schemas/emdash-plugin.schema.json",
 
-	"slug": "emdashjetpack",
-	"publisher": "did:plc:ldzgvxqlbij5imfwfhbsxyou",
+  "slug": "emdashjetpack",
+  "publisher": "did:plc:ldzgvxqlbij5imfwfhbsxyou",
 
-	"license": "MIT",
-	"author": { "name": "Alexander Asomba" },
-	"security": { "email": "alex@theworkflow.dev" },
-	"repo": "https://github.com/emdashJetpack/emdashjetpack",
+  "license": "MIT",
+  "author": { "name": "Alexander Asomba" },
+  "security": { "email": "alex@theworkflow.dev" },
+  "repo": "https://github.com/emdashJetpack/emdashjetpack",
 
-	"name": "EmDash Jetpack",
-	"description": "Privacy-first analytics, related posts, and editorial essentials for EmDash CMS.",
+  "name": "EmDash Jetpack",
+  "description": "Privacy-first analytics, related posts, and editorial essentials for EmDash CMS.",
 
-	"capabilities": ["content:read", "taxonomies:read"],
-	"allowedHosts": [],
-	"storage": {},
+  "capabilities": ["content:read", "taxonomies:read"],
+  "allowedHosts": [],
+  "storage": {},
 
-	"admin": {
-		"pages": [
-			{
-				"path": "/jetpack",
-				"label": "Jetpack",
-				"icon": "rocket"
-			}
-		]
-	}
+  "admin": {
+    "pages": [
+      {
+        "path": "/jetpack",
+        "label": "Jetpack",
+        "icon": "rocket",
+      },
+    ],
+  },
 }

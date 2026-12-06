@@ -1,23 +1,23 @@
 {
-	"$schema": "../../node_modules/@emdash-cms/plugin-cli/schemas/emdash-plugin.schema.json",
+  "$schema": "../../node_modules/@emdash-cms/plugin-cli/schemas/emdash-plugin.schema.json",
 
-	"slug": "emdashjetpack-crm",
-	"publisher": "did:plc:ldzgvxqlbij5imfwfhbsxyou",
+  "slug": "emdashjetpack-crm",
+  "publisher": "did:plc:ldzgvxqlbij5imfwfhbsxyou",
 
-	"license": "MIT",
-	"author": { "name": "Alexander Asomba" },
-	"security": { "email": "alex@theworkflow.dev" },
-	"repo": "https://github.com/emdashJetpack/emdashjetpack",
+  "license": "MIT",
+  "author": { "name": "Alexander Asomba" },
+  "security": { "email": "alex@theworkflow.dev" },
+  "repo": "https://github.com/emdashJetpack/emdashjetpack",
 
-	"name": "EmDash Jetpack CRM",
-	"description": "Lightweight contact pipeline and public lead capture for EmDash Jetpack.",
+  "name": "EmDash Jetpack CRM",
+  "description": "Lightweight contact pipeline and public lead capture for EmDash Jetpack.",
 
-	"capabilities": [],
-	"allowedHosts": [],
-	"storage": {
-		"contacts": {
-			"indexes": ["email", "stage", "updatedAt"],
-			"uniqueIndexes": ["email"]
-		}
-	}
+  "capabilities": [],
+  "allowedHosts": [],
+  "storage": {
+    "contacts": {
+      "indexes": ["email", "stage", "updatedAt"],
+      "uniqueIndexes": ["email"],
+    },
+  },
 }

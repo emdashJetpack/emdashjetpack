@@ -1,33 +1,33 @@
 {
-	"$schema": "../../node_modules/@emdash-cms/plugin-cli/schemas/emdash-plugin.schema.json",
+  "$schema": "../../node_modules/@emdash-cms/plugin-cli/schemas/emdash-plugin.schema.json",
 
-	"slug": "emdashjetpack-newsletter",
-	"publisher": "did:plc:ldzgvxqlbij5imfwfhbsxyou",
+  "slug": "emdashjetpack-newsletter",
+  "publisher": "did:plc:ldzgvxqlbij5imfwfhbsxyou",
 
-	"license": "MIT",
-	"author": { "name": "Alexander Asomba" },
-	"security": { "email": "alex@theworkflow.dev" },
-	"repo": "https://github.com/emdashJetpack/emdashjetpack",
+  "license": "MIT",
+  "author": { "name": "Alexander Asomba" },
+  "security": { "email": "alex@theworkflow.dev" },
+  "repo": "https://github.com/emdashJetpack/emdashjetpack",
 
-	"name": "EmDash Jetpack Newsletter",
-	"description": "Double opt-in subscriber lists with host email delivery (no third-party ESP in the trust contract).",
+  "name": "EmDash Jetpack Newsletter",
+  "description": "Double opt-in subscriber lists with host email delivery (no third-party ESP in the trust contract).",
 
-	"capabilities": ["email:send", "content:read"],
-	"allowedHosts": [],
-	"storage": {
-		"subscribers": {
-			"indexes": ["email", "listId", "status", "updatedAt"],
-			"uniqueIndexes": ["email"]
-		}
-	},
+  "capabilities": ["email:send", "content:read"],
+  "allowedHosts": [],
+  "storage": {
+    "subscribers": {
+      "indexes": ["email", "listId", "status", "updatedAt", "confirmToken", "unsubscribeToken"],
+      "uniqueIndexes": ["email"],
+    },
+  },
 
-	"admin": {
-		"pages": [
-			{
-				"path": "/newsletter",
-				"label": "Newsletter",
-				"icon": "mail"
-			}
-		]
-	}
+  "admin": {
+    "pages": [
+      {
+        "path": "/newsletter",
+        "label": "Newsletter",
+        "icon": "mail",
+      },
+    ],
+  },
 }

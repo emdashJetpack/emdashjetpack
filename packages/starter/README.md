@@ -1,58 +1,76 @@
-# EmDash Jetpack starter (reference)
+# EmDash Jetpack starter
 
-Copy the files in this package into a new [EmDash CMS](https://emdashcms.com) Astro site, or run from the monorepo root:
+This site is the official [EmDash](https://emdashcms.com) **blog** template for **Cloudflare** (`pnpm create emdash@latest` → blog → Cloudflare), extended with sandboxed Jetpack Core, CRM, and Newsletter plugins.
 
-```sh
-pnpm --filter create-emdashjetpack build
-node packages/create/dist/index.js ./my-jetpack-site
-```
+Stack: Astro 7, D1 + R2, `@emdash-cms/cloudflare`, and `worker_loaders` for plugin isolates (requires a [Workers paid plan](https://developers.cloudflare.com/workers/platform/pricing/) for deployed sandboxes).
 
-Then rename `*.example.*` files as noted below.
+## Run in the monorepo
 
-## 1. Add plugin packages
-
-From your site root (paths relative to this monorepo):
+Use Node.js 22.23.4 or later and pnpm 12.
 
 ```sh
-pnpm add file:../emdashjetpack/packages/core
-pnpm add file:../emdashjetpack/packages/crm
-pnpm add file:../emdashjetpack/packages/newsletter
-pnpm add file:../emdashjetpack/packages/link-monitor
-pnpm add file:../emdashjetpack/packages/astro
+pnpm install
+pnpm run build
+pnpm --filter @emdashjetpack/starter dev
 ```
 
-Use only the plugins you need. Each plugin ships a descriptor default export (`dist/index.mjs`) and a sandbox entry (`dist/plugin.mjs` via `package.json` `"./sandbox"`).
+Open [the blog](http://localhost:4321). Finish first-time setup at [EmDash admin](http://localhost:4321/_emdash/admin). Setup applies `seed/seed.json` (blog content plus a **Jetpack** nav link).
 
-## 2. Register in `astro.config.mjs`
+| Feature                | Where                                                                                 |
+| ---------------------- | ------------------------------------------------------------------------------------- |
+| Analytics beacon       | All public pages (`JetpackAnalytics` in `Base.astro`)                                 |
+| Related posts          | Single post footer (Jetpack Core; falls back to recent posts when the index is empty) |
+| CRM + newsletter       | [/jetpack](http://localhost:4321/jetpack)                                             |
+| Newsletter email links | `/jetpack/newsletter` → `POST .../emdashjetpack-newsletter/subscription-action`       |
 
-See `astro.config.example.mjs`. Import descriptors and pass them to `emdash({ plugins: [...] })` (or `sandboxed:` if your EmDash version documents that array for file-linked plugins).
+With EmDash's development console email provider, confirmation mail is logged in the terminal.
 
-During plugin development:
+### Deploy
+
+Create D1/R2 resources to match `wrangler.jsonc`, then:
 
 ```sh
-cd packages/core && pnpm run dev
+pnpm --filter @emdashjetpack/starter deploy
 ```
 
-## 3. Live collection boilerplate
+Configure an [EmDash email provider](https://docs.emdashcms.com/guides/email/) for production newsletter mail.
 
-Copy `src/live.config.example.ts` to your site as `src/live.config.ts` (unchanged from a normal EmDash site).
+## Create a separate local site
 
-## 4. Theme components
+From the monorepo root, build the workspace, then scaffold into an **empty** directory **outside** the workspace:
 
-```astro
----
-import JetpackAnalytics from "@emdashjetpack/astro/components/JetpackAnalytics.astro";
-import LeadCaptureForm from "@emdashjetpack/astro/components/LeadCaptureForm.astro";
-import NewsletterForm from "@emdashjetpack/astro/components/NewsletterForm.astro";
----
-
-<JetpackAnalytics />
-<LeadCaptureForm source="footer" tags={["newsletter"]} />
-<NewsletterForm listId="default" />
+```sh
+pnpm run build
+node packages/create/dist/index.js ../my-jetpack-site
+cd ../my-jetpack-site
+pnpm install
+pnpm dev
 ```
 
-Components default to `/_emdash/plugins/<slug>/…` using manifest slugs from `@emdashjetpack/astro`.
+The generated site links to built plugin bundles in this checkout and vendors `@emdashjetpack/astro`. Keep the checkout available and rebuild plugins after local changes.
 
-## 5. Admin
+### Portable copy
 
-Core Jetpack settings: enable modules at `/_emdash/admin` → Jetpack (`emdashjetpack` admin page on `/jetpack`).
+Use `--portable` to include the built plugins as versioned packages within the generated site:
+
+```sh
+pnpm run build
+node packages/create/dist/index.js --portable ../my-jetpack-site
+pnpm run starter:pack
+```
+
+Either copy the generated directory or extract `dist/emdashjetpack-starter.tar.gz` on the destination machine. Run `pnpm install` and `pnpm dev` there. The archive includes a lockfile for `pnpm install --frozen-lockfile`. Dependencies outside Jetpack still resolve through pnpm. The portable starter includes the Astro companion and registers the vendored plugin descriptors under `sandboxed`.
+
+For a registry-managed site, install the desired plugins from EmDash admin and use the Astro companion for the site-facing components and newsletter links. Use one installation method per plugin slug.
+
+## Add Jetpack to an existing EmDash site
+
+Match `astro.config.mjs` in this package:
+
+1. `emdash({ database, storage, sandboxed: [...], sandboxRunner: "@emdash-cms/cloudflare/sandbox" })` for Cloudflare.
+2. `jetpackNewsletterPages()` from `@emdashjetpack/astro/integration` when using Newsletter.
+3. Enable `worker_loaders` in `wrangler.jsonc` when using sandboxed plugins.
+
+Link Monitor is optional; add its descriptor to `sandboxed` and pick unrestricted or allowlist-scoped packages as needed.
+
+When upgrading an existing site, re-enable Core (and Link Monitor if used) in EmDash admin so published content backfills into plugin indexes.

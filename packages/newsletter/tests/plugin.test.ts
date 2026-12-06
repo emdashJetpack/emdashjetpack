@@ -1,18 +1,18 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vite-plus/test";
 
 import { createPluginTestHost, type PluginTestHost } from "@emdash-cms/plugin-test";
 
 let host: PluginTestHost | undefined;
 
 afterEach(async () => {
-	await host?.dispose();
-	host = undefined;
+  await host?.dispose();
+  host = undefined;
 });
 
 describe("newsletter health", () => {
-	it("returns ok", async () => {
-		host = await createPluginTestHost();
-		const result = await host.invokeRoute("health");
-		expect(result).toEqual({ ok: true, pluginId: "emdashjetpack-newsletter" });
-	});
+  it("returns ok", async () => {
+    host = await createPluginTestHost();
+    const result = await host.invokeRoute("health");
+    expect(result).toEqual({ ok: true, pluginId: "emdashjetpack-newsletter" });
+  });
 });

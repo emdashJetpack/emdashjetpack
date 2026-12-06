@@ -16,7 +16,7 @@ const {
 } = Astro.props;
 ---
 
-<form class:list={["jetpack-newsletter-form", className]} data-jetpack-newsletter>
+<form class:list={["jetpack-newsletter-form", className]} action={`${pluginBasePath}/subscribe`} method="post" aria-label="Newsletter signup" data-jetpack-newsletter>
 	<label>
 		<span>Email</span>
 		<input type="email" name="email" required autocomplete="email" />
@@ -28,9 +28,57 @@ const {
 		</label>
 	</div>
 	<button type="submit">{submitLabel}</button>
-	<p class="jetpack-newsletter-status" data-status hidden></p>
+	<p class="jetpack-newsletter-status" data-status role="status"></p>
 </form>
 
+<script
+	define:vars={{
+		listId,
+	}}
+>
+	const form = document.currentScript?.previousElementSibling?.closest("[data-jetpack-newsletter]");
+	const statusEl = form?.querySelector("[data-status]");
+	if (!(form instanceof HTMLFormElement) || !(statusEl instanceof HTMLElement)) {
+		/* not on this page */
+	} else {
+		form.addEventListener("submit", async (event) => {
+			event.preventDefault();
+			statusEl.textContent = "";
+			const button = form.querySelector('button[type="submit"]');
+			if (button) button.disabled = true;
+			const data = new FormData(form);
+			const payload = {
+				email: String(data.get("email") ?? ""),
+				listId,
+				website_url: String(data.get("website_url") ?? ""),
+			};
+			try {
+				const response = await fetch(form.action, {
+					method: "POST",
+					headers: { "Content-Type": "application/json" },
+					body: JSON.stringify(payload),
+					credentials: "same-origin",
+				});
+				const envelope = await response.json();
+				const body = envelope?.data;
+				if (!response.ok || !envelope?.success || !body?.ok) {
+					throw new Error(body?.error ?? "request_failed");
+				}
+				statusEl.textContent =
+					body.status === "confirmed"
+						? "You're already subscribed."
+						: "Check your email to confirm your subscription.";
+				statusEl.dataset.state = "ok";
+				form.reset();
+			} catch {
+				statusEl.textContent = "Something went wrong. Please try again.";
+				statusEl.dataset.state = "error";
+			} finally {
+				if (button) button.disabled = false;
+			}
+		});
+	}
+</script>
 <style>
 	.jetpack-newsletter-hp {
 		position: absolute;
@@ -46,50 +94,3 @@ const {
 		color: #027a48;
 	}
 </style>
-
-<script
-	define:vars={{
-		subscribeUrl: `${pluginBasePath}/subscribe`,
-		listId,
-	}}
->
-	const form = document.querySelector("[data-jetpack-newsletter]");
-	const statusEl = form?.querySelector("[data-status]");
-	if (!(form instanceof HTMLFormElement) || !(statusEl instanceof HTMLElement)) {
-		/* not on this page */
-	} else {
-		form.addEventListener("submit", async (event) => {
-			event.preventDefault();
-			statusEl.hidden = true;
-			const data = new FormData(form);
-			const payload = {
-				email: String(data.get("email") ?? ""),
-				listId,
-				website_url: String(data.get("website_url") ?? ""),
-			};
-			try {
-				const response = await fetch(subscribeUrl, {
-					method: "POST",
-					headers: { "Content-Type": "application/json" },
-					body: JSON.stringify(payload),
-					credentials: "same-origin",
-				});
-				const body = await response.json();
-				if (!response.ok || !body?.ok) {
-					throw new Error(body?.error ?? "request_failed");
-				}
-				statusEl.textContent =
-					body.status === "confirmed"
-						? "You're already subscribed."
-						: "Check your email to confirm your subscription.";
-				statusEl.dataset.state = "ok";
-				statusEl.hidden = false;
-				form.reset();
-			} catch {
-				statusEl.textContent = "Something went wrong. Please try again.";
-				statusEl.dataset.state = "error";
-				statusEl.hidden = false;
-			}
-		});
-	}
-</script>

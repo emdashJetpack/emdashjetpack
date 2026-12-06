@@ -1,0 +1,38 @@
+---
+import { JETPACK_NEWSLETTER_PLUGIN_ID, pluginPublicBasePath } from "../index.ts";
+
+Astro.response.headers.set("Cache-Control", "private, no-store");
+// Chromium omits Origin on native form navigations with no-referrer.
+Astro.response.headers.set("Referrer-Policy", "strict-origin");
+
+const token = Astro.url.searchParams.get("token");
+const action = Astro.url.searchParams.get("action");
+const result = Astro.url.searchParams.get("result");
+const actionLabel = action === "unsubscribe" ? "Unsubscribe" : "Confirm subscription";
+const valid = token && /^[a-f0-9]{48}$/.test(token) && (action === "confirm" || action === "unsubscribe");
+const message = result === "confirmed" ? "Your subscription is confirmed."
+	: result === "unsubscribed" ? "You have been unsubscribed."
+	: "This link is invalid or has expired.";
+---
+
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<meta name="robots" content="noindex" />
+		<title>Newsletter subscription</title>
+	</head>
+	<body>
+		<main>
+			<h1>Newsletter subscription</h1>
+			{valid ? (
+				<form method="post" action={`${pluginPublicBasePath(JETPACK_NEWSLETTER_PLUGIN_ID)}/subscription-action`}>
+					<input type="hidden" name="action" value={action} />
+					<input type="hidden" name="token" value={token} />
+					<button type="submit">{actionLabel}</button>
+				</form>
+			) : <p>{message}</p>}
+		</main>
+	</body>
+</html>

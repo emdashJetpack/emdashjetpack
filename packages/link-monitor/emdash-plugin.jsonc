@@ -1,18 +1,18 @@
 {
-	"$schema": "../../node_modules/@emdash-cms/plugin-cli/schemas/emdash-plugin.schema.json",
+  "$schema": "../../node_modules/@emdash-cms/plugin-cli/schemas/emdash-plugin.schema.json",
 
-	"slug": "emdashjetpack-link-monitor",
-	"publisher": "did:plc:ldzgvxqlbij5imfwfhbsxyou",
+  "slug": "emdashjetpack-link-monitor",
+  "publisher": "did:plc:ldzgvxqlbij5imfwfhbsxyou",
 
-	"license": "MIT",
-	"author": { "name": "Alexander Asomba" },
-	"security": { "email": "alex@theworkflow.dev" },
-	"repo": "https://github.com/emdashJetpack/emdashjetpack",
+  "license": "MIT",
+  "author": { "name": "Alexander Asomba" },
+  "security": { "email": "alex@theworkflow.dev" },
+  "repo": "https://github.com/emdashJetpack/emdashjetpack",
 
-	"name": "EmDash Jetpack Link Monitor",
-	"description": "Catalog outbound links from published content and run scheduled HTTP health checks (declares unrestricted outbound network access).",
+  "name": "EmDash Jetpack Link Monitor",
+  "description": "Catalog outbound links from published content and run scheduled HTTP health checks (declares unrestricted outbound network access).",
 
-	"capabilities": ["content:read", "network:request:unrestricted"],
-	"allowedHosts": [],
-	"storage": {}
+  "capabilities": ["content:read", "schema:read", "network:request:unrestricted"],
+  "allowedHosts": [],
+  "storage": {},
 }
