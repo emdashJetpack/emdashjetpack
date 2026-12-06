@@ -1,5 +1,11 @@
 # @emdashjetpack/link-monitor-scoped
 
+## 0.5.0
+
+### Minor Changes
+
+- Make each add-on installable from npm as a config-managed EmDash sandbox plugin. The archives include the shared runtime code and install without private workspace packages.
+
 ## 0.4.0
 
 ### Minor Changes

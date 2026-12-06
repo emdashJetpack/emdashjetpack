@@ -35,6 +35,9 @@ const site = join(scratch, "emdashjetpack-starter");
 const leadEmail = "lead@example.test";
 const subscriberEmail = "reader@example.test";
 const newsletterPath = "/_emdash/api/plugins/emdashjetpack-newsletter";
+const starterAddons = ["crm", "newsletter", "memberships", "ai", "social"];
+const npmAddons = [...starterAddons, "link-monitor", "link-monitor-scoped"];
+const scopedHosts = ["docs.jetpack-smoke.test"];
 let server;
 let log = "";
 
@@ -362,6 +365,108 @@ async function stopServer() {
   }
 }
 
+async function verifyNpmAddons(origin, headers) {
+  const response = await request(origin, "/_emdash/api/admin/plugins", { headers });
+  assert.equal(response.status, 200);
+  const { data } = await response.json();
+  for (const addon of npmAddons) {
+    const id = `emdashjetpack-${addon}`;
+    const { version } = JSON.parse(readFileSync(join(root, "packages", addon, "package.json")));
+    const item = data.items.find((candidate) => candidate.id === id);
+    assert.deepEqual(
+      { version: item?.version, status: item?.status, source: item?.source },
+      { version, status: "active", source: "config" },
+      `Unexpected installed plugin state for ${id}`,
+    );
+  }
+
+  const plugins = "/_emdash/api/plugins";
+  const scoped = `${plugins}/emdashjetpack-link-monitor-scoped`;
+  for (const [path, networkPolicy] of [
+    [`${plugins}/emdashjetpack-link-monitor/health`, "unrestricted"],
+    [`${scoped}/health`, "allowlist"],
+  ]) {
+    const check = await request(origin, path, { headers });
+    assert.equal(check.status, 200);
+    const { data: health } = await check.json();
+    assert.equal(health.networkPolicy, networkPolicy);
+    assert.equal(health.network, true);
+  }
+
+  const allowed = `https://${scopedHosts[0]}/page`;
+  const blocked = "https://example.com/outside-the-configured-allowlist";
+  const posts = "/_emdash/api/content/posts";
+  const { item } = await postJson(
+    origin,
+    posts,
+    {
+      slug: "npm-scoped-links",
+      data: {
+        title: `Scoped links ${allowed} ${blocked}`,
+      },
+    },
+    { headers, status: 201 },
+  );
+  await postJson(origin, `${posts}/${item.id}/publish`, {}, { headers });
+  const report = await waitFor(async () => {
+    const result = await request(origin, `${scoped}/report?collection=posts&id=${item.id}`);
+    assert.equal(result.status, 200);
+    const { data: report } = await result.json();
+    return report.links.length ? report.links : null;
+  }, "scoped links to be indexed");
+  const allowedLink = report.find(({ url }) => url === allowed);
+  assert.ok(allowedLink, "The scoped report did not index the configured host");
+  assert.notEqual(allowedLink.error, "host_not_allowed");
+  assert.equal(report.find(({ url }) => url === blocked)?.error, "host_not_allowed");
+}
+
+async function verifyNpmSocial(origin, headers) {
+  const social = "/_emdash/api/plugins/emdashjetpack-social/admin";
+  const settings = await postJson(
+    origin,
+    social,
+    {
+      type: "form_submit",
+      action_id: "save-social",
+      values: {
+        enabled: true,
+        destinations: "news https://social-webhook.jetpack-smoke.test/receive",
+      },
+    },
+    { headers },
+  );
+  assert.equal(settings.toast.type, "success");
+
+  const posts = "/_emdash/api/content/posts";
+  const { item } = await postJson(
+    origin,
+    posts,
+    { slug: "npm-social-delivery", data: { title: "npm social delivery" } },
+    { headers, status: 201 },
+  );
+  await postJson(origin, `${posts}/${item.id}/publish`, {}, { headers });
+  const dashboard = () =>
+    postJson(origin, social, { type: "page_load", page: "/social" }, { headers });
+  await waitFor(async () => {
+    const { blocks } = await dashboard();
+    return JSON.stringify(blocks).includes("news · npm social delivery ·");
+  }, "the queued Social webhook");
+
+  // Make the normal cron task due without waiting for the next minute.
+  runLocalSql(`
+    UPDATE _emdash_cron_tasks SET next_run_at = '${new Date().toISOString()}'
+    WHERE plugin_id = 'emdashjetpack-social' AND task_name = 'social-syndicate' AND status = 'idle'
+  `);
+  const scheduled = await request(origin, "/_emdash/api/dev/scheduled-tasks", { method: "POST" });
+  assert.equal(scheduled.status, 204);
+  await waitFor(async () => {
+    const { blocks } = await dashboard();
+    return JSON.stringify(blocks).includes(
+      "news · npm social delivery · delivered · 1 attempt(s) · HTTP 204",
+    );
+  }, "the acknowledged Social webhook");
+}
+
 try {
   execFileSync(process.execPath, [join(root, "scripts/pack-starter.mjs"), archive], {
     cwd: root,
@@ -371,10 +476,8 @@ try {
   if (testNpmPackages) {
     const manifestPath = join(site, "package.json");
     const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
-    for (const [folder, basename] of [
-      ["core", "emdashjetpack"],
-      ["astro", "emdashjetpack-astro"],
-    ]) {
+    for (const folder of ["core", "astro", ...npmAddons]) {
+      const basename = folder === "core" ? "emdashjetpack" : `emdashjetpack-${folder}`;
       const pkg = JSON.parse(readFileSync(join(root, "packages", folder, "package.json"), "utf8"));
       const filename = `${basename}-${pkg.version}.tgz`;
       execFileSync("pnpm", ["--filter", pkg.name, "pack", "--pack-destination", site], {
@@ -394,9 +497,46 @@ try {
     },
   );
 
-  // Wire the provider fixture only in the disposable copy.
+  // Wire the provider and webhook fixtures only in the disposable copy.
   const configPath = join(site, "astro.config.mjs");
   let config = readFileSync(configPath, "utf8");
+  if (testNpmPackages) {
+    writeFileSync(
+      join(site, "src/link-monitor-hosts.mjs"),
+      `export default ${JSON.stringify(scopedHosts)};\n`,
+    );
+    writeFileSync(
+      join(site, "src/link-monitor-entry.mjs"),
+      'import { createScopedLinkMonitor } from "@emdashjetpack/link-monitor-scoped/sandbox";\n' +
+        'import allowedHosts from "./link-monitor-hosts.mjs";\n' +
+        "export default createScopedLinkMonitor(allowedHosts);\n",
+    );
+    execFileSync(
+      "pnpm",
+      [
+        "--filter",
+        "@emdashjetpack/link-monitor-scoped",
+        "exec",
+        "esbuild",
+        join(site, "src/link-monitor-entry.mjs"),
+        "--bundle",
+        "--platform=neutral",
+        "--format=esm",
+        `--outfile=${join(site, ".emdash/link-monitor-scoped.mjs")}`,
+      ],
+      { cwd: root, stdio: "inherit" },
+    );
+    config =
+      'import jetpackLinkMonitor from "@emdashjetpack/link-monitor";\n' +
+      'import jetpackScopedLinkMonitor from "@emdashjetpack/link-monitor-scoped";\n' +
+      'import allowedHosts from "./src/link-monitor-hosts.mjs";\n' +
+      config.replace(
+        "        jetpackSocial,",
+        "        jetpackSocial,\n" +
+          "        jetpackLinkMonitor,\n" +
+          '        { ...jetpackScopedLinkMonitor, entrypoint: "./.emdash/link-monitor-scoped.mjs", allowedHosts },',
+      );
+  }
   if (registryCoreVersion) {
     assert.ok(
       config.includes('import jetpack from "emdashjetpack";') &&
@@ -408,18 +548,14 @@ try {
   }
   const runner = 'sandboxRunner: "@emdash-cms/cloudflare/sandbox"';
   assert.ok(config.includes(runner), "Starter is missing its Cloudflare sandbox runner");
-  for (const file of ["membership-sandbox.mjs", "membership-token.mjs"]) {
+  for (const file of ["starter-sandbox.mjs", "membership-token.mjs"]) {
     copyFileSync(join(root, "scripts", "fixtures", file), join(site, "src", file));
   }
-  writeFileSync(configPath, config.replace(runner, 'sandboxRunner: "/src/membership-sandbox.mjs"'));
+  writeFileSync(configPath, config.replace(runner, 'sandboxRunner: "/src/starter-sandbox.mjs"'));
 
   const dependencies = [
     "emdashjetpack",
-    "@emdashjetpack/crm",
-    "@emdashjetpack/newsletter",
-    "@emdashjetpack/memberships",
-    "@emdashjetpack/ai",
-    "@emdashjetpack/social",
+    ...(testNpmPackages ? npmAddons : starterAddons).map((addon) => `@emdashjetpack/${addon}`),
     "@emdashjetpack/astro/integration",
   ];
   const resolved = JSON.parse(
@@ -650,6 +786,13 @@ try {
     );
     assert.ok(guide.blocks.some((block) => block.accessory?.label === "Open CRM in Registry"));
     assert.ok(guide.blocks.some((block) => block.accessory?.label === "Track Newsletter"));
+  }
+  if (testNpmPackages) {
+    await verifyNpmAddons(origin, adminHeaders);
+    await verifyNpmSocial(origin, adminHeaders);
+    console.log(
+      "All seven npm add-ons loaded. The custom host allowlist and Social delivery passed.",
+    );
   }
   await verifyRelatedPosts(origin, adminHeaders);
   await verifyMigratedSeo(origin, adminHeaders);

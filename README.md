@@ -43,6 +43,8 @@ Enable an EmDash sandbox runner. Find **EmDash Jetpack** in the public plugin re
 
 If your site manages plugins in Astro config, install `emdashjetpack` from npm and register its descriptor under `sandboxed`. Choose one installation path per plugin on a site. Install `@emdashjetpack/astro` to add the analytics beacon, related posts, or an optional add-on’s components. [Core npm setup](packages/core/README.md#install-from-npm) · [Astro setup](packages/astro/README.md#setup)
 
+For add-ons managed in Astro config, install the corresponding `@emdashjetpack/*` package and register its default descriptor under `sandboxed`. Scoped Link Monitor uses a site-specific host list and a custom sandbox entry. [Scoped setup](packages/link-monitor-scoped/README.md#configure-an-npm-installation)
+
 Use the starter as a working example for sandbox registration, Astro components, and newsletter and membership pages. Configure an EmDash email provider for production newsletters. Deploying the Cloudflare sandbox requires a Workers paid plan and the Worker Loader binding. [Starter configuration](packages/starter/astro.config.mjs) · [EmDash email setup](https://docs.emdashcms.com/guides/email/) · [Sandbox setup](https://docs.emdashcms.com/deployment/plugin-sandbox/)
 
 Review the permissions and hosts declared in each plugin manifest before installing it. For link checking, choose the scoped variant when checks can be limited to known hosts.

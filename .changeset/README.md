@@ -19,7 +19,7 @@ pnpm run release:notes
 
 Changesets consumes the release notes when it updates the versions and changelogs. Run `changeset status` before versioning. After versioning, `pnpm run validate:bundles` checks the exact versions in the registry build, and `release:notes` previews package-qualified tags and changelog entries. The [GitHub workflow](../.github/AUTOMATION.md#versioning-and-github-releases) records those releases after the version changes land.
 
-Shared, Create, and Starter stay private workspace packages. Use a changeset for public npm changes to Core or the Astro companion.
+Shared, Create, and Starter stay private workspace packages. Use a changeset for public npm changes to Core, the Astro companion, or a Jetpack add-on.
 
 ## npm publication
 
@@ -38,7 +38,7 @@ Configure a Trusted Publisher for each public package on npm:
 
 For a new name, stage its first verified archive with a maintainer npm account. npm creates a placeholder so you can configure its Trusted Publisher. npm requires a successful trusted publish within two days of creating a new connection. [Trusted publishing](https://docs.npmjs.com/trusted-publishers/) · [Staged publishing](https://docs.npmjs.com/staged-publishing/)
 
-Review the archive in **Staged Packages** on npm and complete the approval. Check the exact public versions in a clean site. Run `pnpm test:starter --npm` before publication to exercise locally built archives, and use `--registry-core <version>` to check the Astro companion against a public Core release.
+Review the archive in **Staged Packages** on npm and complete the approval. Check the exact public versions in a clean site. Run `pnpm test:starter --npm` before publication to install every public package archive in a clean starter, and use `--registry-core <version>` to check the Astro companion against a public Core release.
 
 ## Registry publication
 
