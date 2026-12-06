@@ -1,7 +1,7 @@
 import { blocks, elements, type Block, type BlockInteraction } from "@emdash-cms/blocks/server";
 import { pluginRoute, type PluginContext } from "emdash/plugin";
 
-import { hasIncomingLinks } from "../incoming-links.js";
+import { hasIncomingLinks, incomingLinkGeneration } from "../incoming-links.js";
 import { getIndexedLink, indexedLinks, REPORT_GROUPS, type ReportGroup } from "../link-index.js";
 
 const PAGE_SIZE = 10;
@@ -116,12 +116,13 @@ export function createReportRoute(backfillDone: string, indexVersion: string) {
       if (interaction?.type === "block_action" && interaction.action_id === "orphans") {
         const collection = typeof value?.collection === "string" ? value.collection : undefined;
         const cursor = typeof value?.cursor === "string" ? value.cursor : undefined;
+        const version = `${indexVersion}:${ctx.site.url ?? ""}:${await incomingLinkGeneration(ctx)}`;
         return {
           blocks: await orphanPage(
             ctx,
             collection,
             cursor,
-            (await ctx.kv.get(backfillDone)) === `${indexVersion}:${ctx.site.url ?? ""}`,
+            (await ctx.kv.get(backfillDone)) === version,
           ),
         };
       }

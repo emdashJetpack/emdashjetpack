@@ -152,6 +152,13 @@ async function verifyRelatedPosts(origin, headers) {
 }
 
 async function verifyMigratedSeo(origin, headers) {
+  const settingsPath = "/_emdash/api/settings";
+  const settings = await postJson(
+    origin,
+    settingsPath,
+    { url: origin + "/blog", seo: { titleSeparator: " · " } },
+    { headers },
+  );
   for (const collection of ["posts", "pages"]) {
     // The live exporter writes regular fields with this shape.
     await postJson(
@@ -214,10 +221,16 @@ async function verifyMigratedSeo(origin, headers) {
     const html = await entry.text();
     const title = fallback ? "Rank Math title" : "Native SEO title";
     const description = fallback ? "Rank Math description" : "Native SEO description";
-    assert.ok(html.includes(`<title>${title}`));
+    assert.ok(html.includes(`<title>${title} · ${settings.title}</title>`));
     assert.ok(html.includes(`name="description" content="${description}"`));
     assert.ok(html.includes(`rel="canonical" href="${origin}${destination}"`));
   }
+  await postJson(
+    origin,
+    settingsPath,
+    { url: origin, seo: { titleSeparator: " | " } },
+    { headers },
+  );
 }
 
 function runLocalSql(sql) {

@@ -7,7 +7,7 @@ import {
 import { pluginRoute } from "emdash/plugin";
 
 import { extractContentLinks } from "../../../shared/src/content-links.ts";
-import { getSavedEditorEntry } from "../../../shared/src/editor-entry.ts";
+import { getEditorPageUrl, getSavedEditorEntry } from "../../../shared/src/editor-entry.ts";
 import { getIndexedLink } from "../link-index.js";
 
 const DESCRIPTION_PAGE_SIZE = 20;
@@ -120,8 +120,12 @@ export const seoChecklist = pluginRoute({
     if (alt.length > 5)
       response.push(blocks.context(`Plus ${alt.length - 5} more images to review.`));
 
-    const publishedUrl = await content.getPublicUrl?.(identity.collection, entry.id);
-    const { urls } = extractContentLinks(entry.data, publishedUrl ?? ctx.site.url);
+    const pageUrl = await getEditorPageUrl(ctx, identity.collection, entry);
+    const { urls, hasUnresolvedPageLinks } = extractContentLinks(
+      entry.data,
+      pageUrl ?? ctx.site.url,
+      Boolean(pageUrl),
+    );
     for (const url of urls.slice(offset, offset + LINK_PAGE_SIZE)) {
       const result = (await getIndexedLink(ctx, url))?.result;
       if (result && !result.ok && result.statusCode >= 400) {
@@ -131,6 +135,10 @@ export const seoChecklist = pluginRoute({
       }
     }
     response.push(blocks.context("Link findings use existing Link Monitor checks."));
+    if (hasUnresolvedPageLinks)
+      response.push(
+        blocks.context("Page-relative links are checked once this entry has a public URL."),
+      );
     const linkControls = [];
     if (offset > 0) {
       linkControls.push(

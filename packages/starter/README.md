@@ -77,7 +77,7 @@ When upgrading an existing site, re-enable Core (and Link Monitor if used) in Em
 
 ## Check SEO after importing from WordPress
 
-Use the [EmDash Exporter](https://docs.emdashcms.com/migration/from-wordpress/#connect-the-emdash-exporter) with the SEO import fields enabled. The starter uses the imported Rank Math SEO title and description as defaults for posts and pages. Values you set in EmDash’s SEO panel take precedence.
+Use the [EmDash Exporter](https://docs.emdashcms.com/migration/from-wordpress/#connect-the-emdash-exporter) with the SEO import fields enabled. The starter uses the imported Rank Math SEO title and description as defaults for posts and pages. Values you set in EmDash’s SEO panel take precedence. The exporter copies saved text, including Rank Math variables such as `%title%`. Replace variable-based values with the intended text in the EmDash SEO panel before cutover.
 
 Before switching traffic to the starter:
 

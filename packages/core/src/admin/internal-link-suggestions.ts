@@ -2,7 +2,7 @@ import { blocks, type Block } from "@emdash-cms/blocks/server";
 import { pluginRoute } from "emdash/plugin";
 
 import { extractContentLinks, linkDestination } from "../../../shared/src/content-links.ts";
-import { getSavedEditorEntry } from "../../../shared/src/editor-entry.ts";
+import { getEditorPageUrl, getSavedEditorEntry } from "../../../shared/src/editor-entry.ts";
 import { loadCoreConfig } from "../modules/config.js";
 import { rankRelatedPosts } from "../modules/related-posts.js";
 
@@ -33,9 +33,13 @@ export const internalLinkSuggestions = pluginRoute({
       id: entry.id,
       termIds: terms.map(({ id }) => id),
     });
-    const publicUrl = await ctx.content.getPublicUrl(entry.collection, entry.id);
-    const base = publicUrl ?? ctx.site.url;
-    const linked = new Set(extractContentLinks(content.data, base).links.map(linkDestination));
+    const pageUrl = await getEditorPageUrl(ctx, entry.collection, content);
+    const { links, hasUnresolvedPageLinks } = extractContentLinks(
+      content.data,
+      pageUrl ?? ctx.site.url,
+      Boolean(pageUrl),
+    );
+    const linked = new Set(links.map(linkDestination));
     const suggestions: Block[] = [];
     const limit = Math.min(config.relatedPosts.maxResults, 5);
     for (const candidate of candidates.slice(0, 20)) {
@@ -52,6 +56,9 @@ export const internalLinkSuggestions = pluginRoute({
         blocks.context(
           "Suggestions use the tags and links on the saved entry. Copy a destination into the editor to link to it.",
         ),
+        ...(hasUnresolvedPageLinks
+          ? [blocks.context("Page-relative links are checked once this entry has a public URL.")]
+          : []),
         ...(suggestions.length
           ? suggestions
           : [blocks.context("No new destinations among the closest related entries.")]),

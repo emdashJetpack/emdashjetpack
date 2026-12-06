@@ -138,7 +138,7 @@ describe("runtime integration", () => {
     const draft = await create("Draft", [
       {
         _type: "block",
-        markDefs: [{ _type: "link", _key: "target", href: "/posts/already-linked" }],
+        markDefs: [{ _type: "link", _key: "target", href: "./already-linked" }],
         children: [{ _type: "span", text: "A link", marks: ["target"] }],
       },
     ]);

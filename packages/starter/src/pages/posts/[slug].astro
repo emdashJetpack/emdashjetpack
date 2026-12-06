@@ -63,7 +63,9 @@ const { siteTitle } = resolveBlogSiteIdentity(settings);
 const seo = getSeoMeta(post, {
 	...importedSeoDefaults(post.data),
 	siteTitle,
-	siteUrl: settings.url || Astro.url.origin,
+	siteUrl: settings.url && URL.canParse(settings.url)
+		? new URL(settings.url).origin
+		: Astro.url.origin,
 	titleSeparator: settings.seo?.titleSeparator,
 	path: Astro.url.pathname.replace(/\/$/, ""),
 	defaultOgImage: featuredImageUrl,

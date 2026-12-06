@@ -8,6 +8,13 @@ import type { Entry } from "./link-index.js";
 interface IncomingLink {
   source: string;
   destination: string;
+  generation: string;
+}
+
+export const INCOMING_LINK_GENERATION = "state:incoming-link-generation";
+
+export async function incomingLinkGeneration(ctx: PluginContext): Promise<string> {
+  return (await ctx.kv.get<string>(INCOMING_LINK_GENERATION)) ?? "";
 }
 
 function incomingLinks(ctx: PluginContext): StorageCollection<IncomingLink> {
@@ -29,14 +36,16 @@ export async function syncIncomingLinks(
   entry: Entry,
   previousUrls: string[],
   urls: string[],
+  previousSiteUrl: string,
 ): Promise<void> {
-  const previous = destinations(previousUrls, ctx.site.url);
+  const previous = destinations(previousUrls, previousSiteUrl);
   const current = destinations(urls, ctx.site.url);
   const source = `${entry.collection}:${entry.id}`;
+  const generation = await incomingLinkGeneration(ctx);
   for (const destination of new Set([...previous, ...current])) {
     const id = await sha256Hex(JSON.stringify([source, destination]));
     if (current.has(destination)) {
-      await incomingLinks(ctx).put(id, { source, destination });
+      await incomingLinks(ctx).put(id, { source, destination, generation });
     } else {
       await incomingLinks(ctx).delete(id);
     }
@@ -52,8 +61,9 @@ export async function hasIncomingLinks(
   const source = `${collection}:${entryId}`;
   const destination = linkDestination(url);
   if (!destination) return false;
+  const generation = await incomingLinkGeneration(ctx);
   const { items } = await incomingLinks(ctx).query({
-    where: { destination },
+    where: { destination, generation },
     limit: 2,
   });
   return items.some(({ data }) => data.source !== source);

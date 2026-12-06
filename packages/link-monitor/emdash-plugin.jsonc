@@ -21,7 +21,7 @@
   "allowedHosts": [],
   "storage": {
     "report_links": { "indexes": ["group", "sortKey", "dueAt"] },
-    "incoming_links": { "indexes": ["destination"] },
+    "incoming_links": { "indexes": [["destination", "generation"]] },
   },
   "admin": {
     "editorPanels": [{ "id": "seo-checklist", "title": "SEO checklist", "route": "seo-checklist" }],

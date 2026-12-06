@@ -12,7 +12,7 @@
   "name": "EmDash Jetpack",
   "description": "Privacy-first analytics, related posts, and editorial essentials for EmDash CMS.",
 
-  "capabilities": ["content:read", "content:revisions:read", "taxonomies:read"],
+  "capabilities": ["content:read", "content:revisions:read", "schema:read", "taxonomies:read"],
   "allowedHosts": [],
   "storage": {},
 

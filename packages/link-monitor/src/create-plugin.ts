@@ -7,7 +7,11 @@ import { extractContentLinks } from "../../shared/src/content-links.ts";
 import { createReportRoute } from "./admin/report.js";
 import { seoChecklist } from "./admin/seo-checklist.js";
 import type { LinkCheckResult } from "./check-links.js";
-import { syncIncomingLinks } from "./incoming-links.js";
+import {
+  INCOMING_LINK_GENERATION,
+  incomingLinkGeneration,
+  syncIncomingLinks,
+} from "./incoming-links.js";
 import { entryLinksKey, linkStatusKey } from "./keys.js";
 import { drainDueChecks, getIndexedLink, updateLinkReference } from "./link-index.js";
 import type { LinkMonitorNetworkPolicy } from "./network-policy.js";
@@ -41,16 +45,28 @@ async function syncEntryLinks(
   policy: LinkMonitorNetworkPolicy,
   collection: string,
   id: string,
-  { urls, links }: ReturnType<typeof extractContentLinks>,
+  { urls, links }: Pick<ReturnType<typeof extractContentLinks>, "urls" | "links">,
 ): Promise<void> {
   const key = entryLinksKey(collection, id);
-  const previous = await ctx.kv.get<{ urls: string[]; links?: string[] }>(key);
+  const previous = await ctx.kv.get<{ urls: string[]; links?: string[]; siteUrl?: string }>(key);
   const current = new Set(urls);
   for (const url of new Set([...(previous?.urls ?? []), ...urls])) {
     await updateLinkReference(ctx, policy, url, { collection, id }, current.has(url));
   }
-  await syncIncomingLinks(ctx, { collection, id }, previous?.links ?? [], links);
-  if (urls.length) await ctx.kv.set(key, { urls, links, scannedAt: new Date().toISOString() });
+  await syncIncomingLinks(
+    ctx,
+    { collection, id },
+    previous?.links ?? [],
+    links,
+    previous?.siteUrl ?? ctx.site.url,
+  );
+  if (urls.length)
+    await ctx.kv.set(key, {
+      urls,
+      links,
+      siteUrl: ctx.site.url,
+      scannedAt: new Date().toISOString(),
+    });
   else await ctx.kv.delete(key);
 }
 
@@ -65,6 +81,7 @@ export function createLinkMonitorPlugin(networkPolicy: LinkMonitorNetworkPolicy)
       "plugin:activate": async (_event, ctx) => {
         if (!ctx.cron) return;
         await ctx.kv.delete(BACKFILL_DONE);
+        await ctx.kv.set(INCOMING_LINK_GENERATION, crypto.randomUUID());
         await ctx.cron.schedule(CRON_TASK_NAME, { schedule: "0 * * * *" });
         await ctx.cron.schedule(BACKFILL_TASK, { schedule: "*/5 * * * *" });
       },
@@ -82,7 +99,7 @@ export function createLinkMonitorPlugin(networkPolicy: LinkMonitorNetworkPolicy)
       },
       cron: async (event, ctx) => {
         if (event.name !== BACKFILL_TASK && event.name !== CRON_TASK_NAME) return;
-        const version = `${indexVersion}:${ctx.site.url ?? ""}`;
+        const version = `${indexVersion}:${ctx.site.url ?? ""}:${await incomingLinkGeneration(ctx)}`;
         if ((await ctx.kv.get(BACKFILL_DONE)) !== version) {
           const backfillKey = `state:link-index-backfill:${version}`;
           const collections = ((await ctx.schema?.listCollections()) ?? [])
@@ -157,15 +174,15 @@ export function createLinkMonitorPlugin(networkPolicy: LinkMonitorNetworkPolicy)
             const indexed = await getIndexedLink(ctx, url);
             const cached =
               indexed?.result ?? (await ctx.kv.get<LinkCheckResult>(linkStatusKey(url)));
-            links.push(
-              cached ?? {
-                url,
-                ok: false,
-                statusCode: 0,
-                checkedAt: "",
-                error: "not_checked",
-              },
-            );
+            const check: LinkCheckResult = cached ?? {
+              url,
+              ok: false,
+              statusCode: 0,
+              checkedAt: "",
+              error: "not_checked",
+            };
+            const { redirectedTo: _redirectedTo, ...publicResult } = check;
+            links.push(publicResult);
           }
           return { links };
         },

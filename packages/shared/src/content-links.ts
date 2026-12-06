@@ -1,9 +1,14 @@
 const ABSOLUTE_URL = /https?:\/\/[^\s"'<>]+/gi;
 
 /** Collect HTTP links from text fields and explicit destinations from rich content. */
-export function extractContentLinks(value: unknown, publicUrl?: string | null) {
+export function extractContentLinks(
+  value: unknown,
+  publicUrl?: string | null,
+  allowPageRelative = true,
+) {
   const urls = new Set<string>();
   const links = new Set<string>();
+  let hasUnresolvedPageLinks = false;
 
   function visit(node: unknown): void {
     if (typeof node === "string") {
@@ -23,7 +28,12 @@ export function extractContentLinks(value: unknown, publicUrl?: string | null) {
         }
 
         const href = field.trim();
-        if (!href || href.startsWith("#") || !URL.canParse(href, publicUrl ?? undefined)) continue;
+        if (!href || href.startsWith("#")) continue;
+        if (!allowPageRelative && !href.startsWith("/") && !URL.canParse(href)) {
+          hasUnresolvedPageLinks = true;
+          continue;
+        }
+        if (!URL.canParse(href, publicUrl ?? undefined)) continue;
         const url = new URL(href, publicUrl ?? undefined);
         if ((url.protocol !== "http:" && url.protocol !== "https:") || url.username || url.password)
           continue;
@@ -39,7 +49,7 @@ export function extractContentLinks(value: unknown, publicUrl?: string | null) {
   }
 
   visit(value);
-  return { urls: [...urls], links: [...links] };
+  return { urls: [...urls], links: [...links], hasUnresolvedPageLinks };
 }
 
 /** Match links to public entries independently of tracking queries, fragments and trailing slashes. */
