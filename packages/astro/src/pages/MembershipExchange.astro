@@ -28,7 +28,7 @@ const sessionUrl = new URL(
 try {
   const response = await fetch(sessionUrl, {
     method: "POST",
-    redirect: "error",
+    redirect: "manual",
     signal: AbortSignal.timeout(10_000),
     headers: {
       Accept: "application/json",

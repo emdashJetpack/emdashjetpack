@@ -20,7 +20,7 @@ async function verifySubscriptionToken(
   const parsed = MembershipVerifySchema.safeParse({ token });
   if (!parsed.success) return { ok: false as const, error: "invalid_token" };
 
-  const siteOrigin = new URL(requestUrl).origin;
+  const siteOrigin = new URL(ctx.site.url || requestUrl).origin;
   const state = await fetchDashcommerceSubscription(ctx, siteOrigin, parsed.data.token, config);
   if (!state.ok) return { ok: false as const, error: state.error, status: state.status };
 
@@ -84,7 +84,7 @@ const plugin: SandboxedPlugin = {
         const parsed = MembershipVerifySchema.safeParse(routeCtx.input);
         if (!parsed.success) return { ok: false, error: "invalid_token" };
 
-        const siteOrigin = new URL(routeCtx.request.url).origin;
+        const siteOrigin = new URL(ctx.site.url || routeCtx.request.url).origin;
         const state = await fetchDashcommerceSubscription(
           ctx,
           siteOrigin,

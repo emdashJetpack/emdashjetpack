@@ -1,13 +1,22 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { once } from "node:events";
-import { mkdtempSync, readFileSync, realpathSync, rmSync } from "node:fs";
+import {
+  copyFileSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { createRequire } from "node:module";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
+
+import { fixtureToken } from "./fixtures/membership-token.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const scratch = mkdtempSync(join(tmpdir(), "jetpack-starter-smoke-"));
@@ -142,19 +151,18 @@ async function verifyRelatedPosts(origin, headers) {
   assert.doesNotMatch(fallbackPage, /Taxonomy-ranked fixture/);
 }
 
-function localState() {
+function runLocalSql(sql) {
   const output = execFileSync(
     "pnpm",
-    [
-      "exec",
-      "wrangler",
-      "d1",
-      "execute",
-      "DB",
-      "--local",
-      "--json",
-      "--command",
-      `
+    ["exec", "wrangler", "d1", "execute", "DB", "--local", "--json", "--command", sql],
+    { cwd: site, encoding: "utf8", timeout: 30_000 },
+  );
+  return JSON.parse(output)[0].results;
+}
+
+function localState() {
+  const [state] = runLocalSql(
+    `
     SELECT
       (SELECT json_extract(value, '$.views') FROM options
         WHERE name LIKE '%:ana:rollup:%' AND json_extract(value, '$.path') = '/jetpack') AS views,
@@ -172,15 +180,69 @@ function localState() {
       (SELECT json_extract(data, '$.status') FROM _plugin_storage
         WHERE collection = 'subscribers' AND json_extract(data, '$.email') = '${subscriberEmail}') AS subscription;
   `,
-    ],
-    { cwd: site, encoding: "utf8", timeout: 30_000 },
   );
-  const [
-    {
-      results: [state],
-    },
-  ] = JSON.parse(output);
   return state;
+}
+
+async function verifyMembership(origin) {
+  const protectedPath = "/jetpack";
+  const endpoint = new URL("/jetpack/membership", origin);
+  endpoint.searchParams.set("token", fixtureToken);
+  endpoint.searchParams.set("redirect", protectedPath);
+  const membership = await request(origin, endpoint);
+  assert.equal(membership.status, 303);
+  assert.equal(membership.headers.get("Location"), protectedPath);
+  assert.equal(membership.headers.get("Cache-Control"), "private, no-store");
+  const memberCookie = membership.headers
+    .getSetCookie()
+    .find((line) => line.startsWith("jetpack_member="));
+  assert.ok(memberCookie, "An active subscription did not create a member cookie");
+  assert.match(memberCookie, /; HttpOnly(?:;|$)/i);
+  assert.match(memberCookie, /; SameSite=Lax(?:;|$)/i);
+  assert.match(memberCookie, /; Path=\/(?:;|$)/i);
+  assert.doesNotMatch(memberCookie, /; Secure(?:;|$)/i);
+  const maxAge = Number(memberCookie.match(/; Max-Age=(\d+)(?:;|$)/i)?.[1]);
+  assert.ok(maxAge >= 604_790 && maxAge <= 604_800, "Cookie lifetime differs from the session TTL");
+
+  const [cookie] = memberCookie.split(";", 1);
+  const member = await request(origin, protectedPath, { headers: { Cookie: cookie } });
+  assert.equal(member.status, 200);
+  assert.equal(member.headers.get("Cache-Control"), "private, no-store");
+  assert.match(await member.text(), /You are viewing member-only copy/);
+
+  const [, token] = cookie.split("=");
+  assert.match(token, /^[a-f0-9]{48}$/);
+  runLocalSql(`UPDATE options SET value = json_set(value, '$.expiresAt', '2000-01-01T00:00:00.000Z')
+    WHERE name = 'plugin:emdashjetpack-memberships:mbr:session:${token}'`);
+  const expired = await request(origin, protectedPath, { headers: { Cookie: cookie } });
+  assert.equal(expired.status, 200);
+  assert.equal(expired.headers.get("Cache-Control"), "private, no-store");
+  const page = await expired.text();
+  assert.match(page, /Members only/);
+  assert.doesNotMatch(page, /You are viewing member-only copy/);
+
+  const browserSession = process.env.JETPACK_SMOKE_BROWSER_SESSION;
+  if (browserSession) {
+    const browser = (...args) =>
+      execFileSync("agent-browser", ["--session", browserSession, ...args], {
+        stdio: ["ignore", "pipe", "inherit"],
+        encoding: "utf8",
+        timeout: 45_000,
+      });
+    try {
+      browser("open", new URL(protectedPath, origin).href);
+      browser("set", "viewport", "1280", "800");
+      browser("wait", "--text", "Members only");
+      assert.match(browser("snapshot", "-s", "#main"), /Members only/);
+      browser("open", endpoint.href);
+      browser("wait", "--url", new URL(protectedPath, origin).href);
+      browser("wait", "--text", "You are viewing member-only copy");
+      assert.match(browser("snapshot", "-s", "#main"), /You are viewing member-only copy/);
+      console.log("Agent-browser verified anonymous and active membership views at 1280 × 800.");
+    } finally {
+      browser("close");
+    }
+  }
 }
 
 async function stopServer() {
@@ -202,6 +264,16 @@ try {
   });
   execFileSync("tar", ["-xzf", archive, "-C", scratch], { stdio: "inherit" });
   execFileSync("pnpm", ["install", "--frozen-lockfile"], { cwd: site, stdio: "inherit" });
+
+  // Wire the provider fixture only in the disposable copy.
+  const configPath = join(site, "astro.config.mjs");
+  const config = readFileSync(configPath, "utf8");
+  const runner = 'sandboxRunner: "@emdash-cms/cloudflare/sandbox"';
+  assert.ok(config.includes(runner), "Starter is missing its Cloudflare sandbox runner");
+  for (const file of ["membership-sandbox.mjs", "membership-token.mjs"]) {
+    copyFileSync(join(root, "scripts", "fixtures", file), join(site, "src", file));
+  }
+  writeFileSync(configPath, config.replace(runner, 'sandboxRunner: "/src/membership-sandbox.mjs"'));
 
   const dependencies = [
     "emdashjetpack",
@@ -385,8 +457,9 @@ try {
     { ok: false, error: "list_mismatch" },
   );
   await verifyRelatedPosts(origin, { Cookie: cookie, "X-EmDash-Request": "1" });
+  await verifyMembership(origin);
   console.log(
-    "Starter smoke passed: relocated portable archive, real HTTP routes, and persisted analytics, lead, and confirmed subscriber.",
+    "Starter smoke passed: real HTTP checks for analytics, leads, newsletter confirmation, related posts, and membership.",
   );
 } catch (error) {
   console.error(log.replace(/token=[a-f0-9]+/gi, "token=[redacted]"));
