@@ -197,6 +197,7 @@ describe("runtime integration", () => {
         expect.objectContaining({ type: "header", text: "Jetpack Setup" }),
         expect.objectContaining({
           type: "section",
+          text: expect.stringMatching(/^CRM · Registry name /),
           accessory: expect.objectContaining({
             label: "Open CRM in Registry",
             target: expect.objectContaining({
@@ -209,7 +210,7 @@ describe("runtime integration", () => {
         }),
         expect.objectContaining({
           type: "section",
-          text: expect.stringContaining("Public release pending"),
+          text: expect.stringMatching(/^Newsletter · Public release pending\./),
           accessory: expect.objectContaining({
             label: "Track Newsletter",
             target: {
