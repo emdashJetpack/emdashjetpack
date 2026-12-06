@@ -195,9 +195,33 @@ describe("runtime integration", () => {
     expect(page.blocks).toEqual(
       expect.arrayContaining([
         expect.objectContaining({ type: "header", text: "Jetpack Setup" }),
+        expect.objectContaining({ type: "header", text: "Install add-ons from npm" }),
         expect.objectContaining({
           type: "section",
-          text: expect.stringMatching(/^CRM · Registry name /),
+          text: expect.stringContaining("astro.config.mjs"),
+          accessory: expect.objectContaining({
+            label: "npm setup guide",
+            target: expect.objectContaining({
+              url: "https://github.com/emdashJetpack/emdashjetpack/blob/main/README.md#install-add-ons-from-npm",
+            }),
+          }),
+        }),
+        expect.objectContaining({
+          type: "actions",
+          elements: expect.arrayContaining([
+            expect.objectContaining({
+              label: "Configure the scoped npm install",
+              target: expect.objectContaining({
+                url: expect.stringContaining(
+                  "link-monitor-scoped/README.md#configure-an-npm-installation",
+                ),
+              }),
+            }),
+          ]),
+        }),
+        expect.objectContaining({
+          type: "section",
+          text: expect.stringMatching(/^CRM\n\nnpm install @emdashjetpack\/crm\n/),
           accessory: expect.objectContaining({
             label: "Open CRM in Registry",
             target: expect.objectContaining({
@@ -210,7 +234,9 @@ describe("runtime integration", () => {
         }),
         expect.objectContaining({
           type: "section",
-          text: expect.stringMatching(/^Newsletter · Public release pending\./),
+          text: expect.stringMatching(
+            /^Newsletter\n\n[\s\S]*\n\nEmDash Registry release pending\.$/,
+          ),
           accessory: expect.objectContaining({
             label: "Track Newsletter",
             target: {
@@ -222,5 +248,21 @@ describe("runtime integration", () => {
         expect.objectContaining({ type: "form" }),
       ]),
     );
+    for (const [name, activation] of [
+      ["crm", "LeadCaptureForm.astro"],
+      ["newsletter", "@emdashjetpack/astro/integration in"],
+      ["link-monitor", "unrestricted outbound network access"],
+      ["link-monitor-scoped", "the same allowedHosts list"],
+      ["memberships", "PaywallGate.astro"],
+      ["ai", "Create translated draft"],
+      ["social", "named HTTPS webhook"],
+    ] as const) {
+      const section = page.blocks.find(
+        (block) =>
+          block.type === "section" &&
+          block.text.includes(`\n\nnpm install @emdashjetpack/${name}\n\n`),
+      );
+      expect(section).toMatchObject({ type: "section", text: expect.stringContaining(activation) });
+    }
   });
 });
