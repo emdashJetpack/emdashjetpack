@@ -1,0 +1,66 @@
+name: Bug report
+description: Report unexpected behavior in a Jetpack plugin, starter, or release.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please search [existing issues](https://github.com/emdashJetpack/emdashjetpack/issues?q=is%3Aissue) before filing.
+        Use sample data and redact credentials, email addresses, and confirmation links from attachments and logs.
+        Report vulnerabilities through [private reporting](https://github.com/emdashJetpack/emdashjetpack/security/advisories/new).
+  - type: dropdown
+    id: component
+    attributes:
+      label: Affected component
+      options:
+        - Core and analytics
+        - CRM and lead capture
+        - Link Monitor
+        - Scoped Link Monitor
+        - Newsletter
+        - Memberships
+        - AI translations
+        - Social publishing
+        - Starter, scaffolder, or Astro components
+        - Registry, releases, or documentation
+        - Unsure
+    validations:
+      required: true
+  - type: textarea
+    id: behavior
+    attributes:
+      label: Expected and observed behavior
+      description: Describe the result you expected and the result you saw.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Include the smallest repeatable example or a link to a sample project.
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Jetpack and EmDash versions
+      description: Provide the affected package version or commit and the EmDash version.
+      placeholder: "Jetpack package version or commit, EmDash version"
+    validations:
+      required: true
+  - type: dropdown
+    id: runtime
+    attributes:
+      label: Runtime
+      options:
+        - Local Cloudflare starter
+        - Deployed Cloudflare Worker
+        - Node.js
+        - Other or unsure
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Logs, screenshots, or other evidence
+      description: For an HTTP problem, include the method, route path, status code, and sanitized response if available.

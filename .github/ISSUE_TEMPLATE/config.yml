@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Jetpack documentation
+    url: https://github.com/emdashJetpack/emdashjetpack/blob/main/README.md
+    about: Find the plugin list, starter instructions, and release documentation.
+  - name: Report a vulnerability privately
+    url: https://github.com/emdashJetpack/emdashjetpack/security/advisories/new
+    about: Send security reports to the maintainers through GitHub private reporting.

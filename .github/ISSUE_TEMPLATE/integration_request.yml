@@ -1,0 +1,34 @@
+name: Integration request
+description: Propose support for an external service or provider in Jetpack.
+labels: ["enhancement"]
+body:
+  - type: input
+    id: service
+    attributes:
+      label: Service or provider name
+    validations:
+      required: true
+  - type: textarea
+    id: workflow
+    attributes:
+      label: Jetpack workflow
+      description: Name the plugin and describe what should happen in Jetpack and in the service.
+    validations:
+      required: true
+  - type: input
+    id: api_docs
+    attributes:
+      label: Public API documentation
+      description: Link to the endpoints, authentication, or event documentation the integration would use.
+    validations:
+      required: true
+  - type: textarea
+    id: data_and_permissions
+    attributes:
+      label: Data and permissions
+      description: Describe the data that would leave the site and the API scopes or hosts the integration would need, if known.
+  - type: textarea
+    id: verification
+    attributes:
+      label: Test environment and evidence
+      description: Share a sandbox or test-mode link if one exists, plus any workflow you have verified. Use sample data and redact credentials.

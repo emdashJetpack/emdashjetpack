@@ -1,0 +1,23 @@
+name: Feature request
+description: Propose an improvement to Jetpack or its starter.
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem to solve
+      description: Who runs into this, and what are they trying to accomplish?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed behavior
+      description: Describe how the feature would work and where it belongs in Jetpack.
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: Workarounds and related work
+      description: Share any current workaround, related issue, or example that clarifies the request.
