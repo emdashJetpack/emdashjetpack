@@ -123,6 +123,87 @@ describe("double opt-in", () => {
     expect(context.join(" ")).toMatch(/Pending/);
   });
 
+  it("accepts standalone form signup and keeps action links read-only until submitted", async () => {
+    host = await createPluginRuntimeTestHost();
+    await host.actions.plugin.activate();
+    const postForm = (email: string, website_url = "") =>
+      host!.actions.routes.request("subscribe-form", {
+        headers: { Origin: "https://plugin.test" },
+        rawBody: new URLSearchParams({ email, website_url }),
+      });
+    expect((await postForm("reader@example.com")).status).toBe(503);
+
+    const signupPage = "/newsletter/";
+    const save = (value: string) =>
+      host!.admin.submit("/newsletter", "save-signup-page", { "signup-page": value });
+    const saved = await save(signupPage);
+    expect(saved.toast?.type).toBe("success");
+    const snippet = saved.blocks.find((block) => block.type === "code")?.code;
+    expect(snippet).toContain(
+      'action="/_emdash/api/plugins/emdashjetpack-newsletter/subscribe-form"',
+    );
+    expect(snippet).toContain(
+      'action="/_emdash/api/plugins/emdashjetpack-newsletter/subscription-action"',
+    );
+    for (const path of [
+      "//other.example",
+      "/x/../_emdash/admin",
+      "/newsletter?next=//other.example",
+    ]) {
+      expect((await save(path)).toast?.type).toBe("error");
+    }
+
+    const fragment = `${signupPage}#jetpack-newsletter?`;
+    expect((await postForm("invalid")).headers.get("Location")).toBe(
+      `${fragment}result=invalid-email`,
+    );
+    expect((await postForm("spam@example.com", "filled")).headers.get("Location")).toBe(
+      `${fragment}result=signup-received`,
+    );
+    expect(await host.inspect.email()).toHaveLength(0);
+    const signup = await postForm("Reader@example.com");
+    expect(signup.status).toBe(303);
+    expect(signup.headers.get("Location")).toBe(`${fragment}result=signup-received`);
+    const [mail] = await host.inspect.email();
+    const url = new URL(String(mail?.text).match(/https:\/\/[^\s]+/)![0]);
+    const confirmToken = url.searchParams.get("token")!;
+    const [pending] = await host.inspect.storage.list<{ status: string; unsubscribeToken: string }>(
+      "subscribers",
+    );
+    expect(pending?.data.status).toBe("pending");
+
+    const visit = await host.actions.routes.request("confirm", { method: "GET", url: url.href });
+    expect(visit.headers.get("Location")).toBe(`${fragment}action=confirm&token=${confirmToken}`);
+    expect(await host.inspect.storage.get("subscribers", pending!.id)).toMatchObject({
+      status: "pending",
+    });
+    expect((await submitAction(host, "confirm", confirmToken)).headers.get("Location")).toBe(
+      `${fragment}result=confirmed`,
+    );
+    expect((await postForm("reader@example.com")).headers.get("Location")).toBe(
+      `${fragment}result=signup-received`,
+    );
+    expect(await host.inspect.email()).toHaveLength(1);
+
+    const unsubscribeToken = pending!.data.unsubscribeToken;
+    const unsubscribe = await host.actions.routes.request("unsubscribe", {
+      method: "GET",
+      url: new URL(`./unsubscribe?token=${unsubscribeToken}`, url).href,
+    });
+    expect(unsubscribe.headers.get("Location")).toBe(
+      `${fragment}action=unsubscribe&token=${unsubscribeToken}`,
+    );
+    expect(await host.inspect.storage.get("subscribers", pending!.id)).toMatchObject({
+      status: "confirmed",
+    });
+    expect(
+      (await submitAction(host, "unsubscribe", unsubscribeToken)).headers.get("Location"),
+    ).toBe(`${fragment}result=unsubscribed`);
+    expect(await host.inspect.storage.get("subscribers", pending!.id)).toMatchObject({
+      status: "unsubscribed",
+    });
+  });
+
   it("queues a publish digest, then sends it once through the scheduled task", async () => {
     host = await createPluginRuntimeTestHost();
     await host.actions.plugin.activate();

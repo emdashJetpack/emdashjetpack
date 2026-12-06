@@ -22,11 +22,18 @@ import { fixtureToken } from "./fixtures/membership-token.mjs";
 const root = fileURLToPath(new URL("..", import.meta.url));
 const { values } = parseArgs({
   args: process.argv.slice(2).filter((arg) => arg !== "--"),
-  options: { npm: { type: "boolean" }, "registry-core": { type: "string" } },
+  options: {
+    npm: { type: "boolean" },
+    "registry-core": { type: "string" },
+    "registry-newsletter": { type: "string" },
+  },
 });
 const testNpmPackages = values.npm;
 const registryCoreVersion = values["registry-core"];
+const registryNewsletterVersion = values["registry-newsletter"];
+assert.ok(!testNpmPackages || !registryNewsletterVersion, "Choose one Newsletter install source");
 const coreSlug = "emdashjetpack";
+const newsletterSlug = "emdashjetpack-newsletter";
 let coreId = coreSlug;
 const coreRoute = (subpath) => `/_emdash/api/plugins/${coreId}/${subpath}`;
 const scratch = mkdtempSync(join(tmpdir(), "jetpack-starter-smoke-"));
@@ -34,7 +41,9 @@ const archive = join(scratch, "starter.tar.gz");
 const site = join(scratch, "emdashjetpack-starter");
 const leadEmail = "lead@example.test";
 const subscriberEmail = "reader@example.test";
-const newsletterPath = "/_emdash/api/plugins/emdashjetpack-newsletter";
+// Use Newsletter's registry runtime ID locally to exercise a bundle without publishing it.
+const newsletterId = testNpmPackages ? newsletterSlug : "r_qnzx2cp7bzsf7ywt";
+const newsletterPath = `/_emdash/api/plugins/${newsletterId}`;
 const starterAddons = ["crm", "newsletter", "memberships", "ai", "social"];
 const npmAddons = [...starterAddons, "link-monitor", "link-monitor-unrestricted"];
 const scopedHosts = ["docs.jetpack-smoke.test"];
@@ -95,6 +104,38 @@ async function postJson(origin, path, data, { headers, status = 200 } = {}) {
   );
   assert.equal(body.success, true, `${path} skipped the EmDash success envelope`);
   return body.data;
+}
+
+async function installFromRegistry(origin, headers, slug, version) {
+  const base = "/_emdash/api/admin/plugins";
+  const candidate = { did: "did:plc:ldzgvxqlbij5imfwfhbsxyou", slug, version };
+  const verified = await postJson(origin, base + "/registry/verify", candidate, { headers });
+  const installed = await postJson(
+    origin,
+    base + "/registry/install",
+    {
+      ...candidate,
+      acknowledgedDeclaredAccess: verified.capabilities,
+      acknowledgedMcpTools: verified.mcpTools,
+      acknowledgedPublicRoutes: verified.publicRoutes,
+      acknowledgedProfileCid: verified.verification.profileCid,
+      acknowledgedReleaseCid: verified.verification.releaseCid,
+    },
+    { headers, status: 201 },
+  );
+  assert.equal(installed.version, version);
+  assert.equal(installed.verification.releaseCid, verified.verification.releaseCid);
+  assert.match(installed.pluginId, /^r_[a-z2-7]{16}$/);
+  const list = await request(origin, base, { headers });
+  const { data } = await list.json();
+  assert.deepEqual(
+    data.items
+      .filter((item) => item.id === installed.pluginId)
+      .map(({ source, status }) => ({ source, status })),
+    [{ source: "registry", status: "active" }],
+  );
+  console.log(`Installed ${slug} ${version} from the public registry at ${installed.pluginId}`);
+  return installed.pluginId;
 }
 
 async function verifyRelatedPosts(origin, headers) {
@@ -290,6 +331,131 @@ function localState() {
   `,
   );
   return state;
+}
+
+async function verifyStandaloneNewsletter(origin, adminHeaders, leadState) {
+  const signupPage = "/newsletter-smoke";
+  const response = await postJson(
+    origin,
+    `${newsletterPath}/admin`,
+    {
+      type: "form_submit",
+      action_id: "save-signup-page",
+      block_id: "newsletter-signup",
+      values: { "signup-page": signupPage },
+    },
+    { headers: adminHeaders },
+  );
+  assert.equal(response.toast?.type, "success");
+  const snippet = response.blocks.find(({ type }) => type === "code")?.code;
+  assert.ok(snippet?.includes(`action="${newsletterPath}/subscribe-form"`));
+  writeFileSync(
+    join(site, "public", `${signupPage}.html`),
+    `<!doctype html><html lang="en"><meta charset="utf-8"><title>Newsletter</title><main>${snippet}</main></html>`,
+  );
+  const form = await request(origin, signupPage);
+  assert.equal(form.status, 200, `Signup page redirected to ${form.headers.get("Location")}`);
+  assert.match(await form.text(), /Email address/);
+  const legacy = await request(origin, "/jetpack/newsletter");
+  assert.equal(legacy.status, 404, "The Astro Newsletter action page is still installed");
+
+  const browserSession = process.env.JETPACK_SMOKE_BROWSER_SESSION;
+  const browser = (...args) =>
+    execFileSync("agent-browser", ["--session", browserSession, ...args], {
+      stdio: ["ignore", "pipe", "inherit"],
+      encoding: "utf8",
+      timeout: 45_000,
+    });
+  const fragment = "#jetpack-newsletter?";
+  const postForm = (route, fields) =>
+    request(origin, `${newsletterPath}/${route}`, {
+      method: "POST",
+      headers: { origin },
+      body: new URLSearchParams(fields),
+    });
+
+  async function submitEmailAction(action, link, before, after, label, message) {
+    const visit = await request(origin, link);
+    assert.equal(visit.status, 303);
+    assert.equal(visit.headers.get("Cache-Control"), "private, no-store");
+    const landing = new URL(visit.headers.get("Location"), origin);
+    assert.equal(landing.pathname, signupPage);
+    assert.equal(landing.search, "");
+    const params = new URLSearchParams(landing.hash.slice(fragment.length));
+    assert.equal(params.get("action"), action);
+    assert.equal(params.get("token"), link.searchParams.get("token"));
+    assert.deepEqual(localState(), { ...leadState, subscription: before });
+    if (browserSession) {
+      browser("open", link.href);
+      browser("wait", "--text", label);
+      assert.match(browser("snapshot", "-s", "main"), new RegExp(label));
+      assert.deepEqual(localState(), { ...leadState, subscription: before });
+      browser("find", "role", "button", "click", "--name", label);
+      browser("wait", "--text", message);
+    } else {
+      const complete = await postForm("subscription-action", params);
+      assert.equal(complete.status, 303);
+      assert.equal(complete.headers.get("Location"), `${signupPage}${fragment}result=${after}`);
+    }
+    assert.deepEqual(localState(), { ...leadState, subscription: after });
+  }
+
+  try {
+    if (browserSession) {
+      browser("open", new URL(signupPage, origin).href);
+      browser("set", "viewport", "1280", "800");
+      assert.match(browser("snapshot", "-s", "main"), /Email address/);
+      browser("find", "label", "Email address (required)", "fill", subscriberEmail);
+      browser("find", "role", "button", "click", "--name", "Subscribe");
+      browser("wait", "--text", "check your inbox for a confirmation email");
+    } else {
+      const signup = await postForm("subscribe-form", { email: subscriberEmail });
+      assert.equal(signup.status, 303);
+      assert.equal(
+        signup.headers.get("Location"),
+        `${signupPage}${fragment}result=signup-received`,
+      );
+    }
+    const confirmLink = await waitFor(() => {
+      for (const [match] of log.matchAll(/https?:\/\/[^\s"'\\<>]+/g)) {
+        if (!URL.canParse(match)) continue;
+        const url = new URL(match);
+        if (
+          url.origin === origin &&
+          url.pathname === `${newsletterPath}/confirm` &&
+          url.searchParams.get("token")
+        )
+          return url;
+      }
+    }, "the local confirmation email");
+
+    await submitEmailAction(
+      "confirm",
+      confirmLink,
+      "pending",
+      "confirmed",
+      "Confirm subscription",
+      "Your subscription is confirmed.",
+    );
+    const [{ token }] = runLocalSql(`SELECT json_extract(data, '$.unsubscribeToken') AS token
+      FROM _plugin_storage WHERE collection = 'subscribers'
+      AND json_extract(data, '$.email') = '${subscriberEmail}'`);
+    const unsubscribeLink = new URL(`${newsletterPath}/unsubscribe`, origin);
+    unsubscribeLink.searchParams.set("token", token);
+    await submitEmailAction(
+      "unsubscribe",
+      unsubscribeLink,
+      "confirmed",
+      "unsubscribed",
+      "Unsubscribe",
+      "You have been unsubscribed.",
+    );
+    if (browserSession) {
+      console.log("Agent-browser verified Newsletter signup, confirmation, and unsubscribe.");
+    }
+  } finally {
+    if (browserSession) browser("close");
+  }
 }
 
 async function verifyMembership(origin) {
@@ -499,7 +665,23 @@ try {
 
   // Wire the provider and webhook fixtures only in the disposable copy.
   const configPath = join(site, "astro.config.mjs");
-  let config = readFileSync(configPath, "utf8");
+  let config = readFileSync(configPath, "utf8")
+    .replace('import jetpackNewsletterPages from "@emdashjetpack/astro/integration";\n', "")
+    .replace("    jetpackNewsletterPages(),\n", "");
+  if (registryNewsletterVersion) {
+    assert.ok(
+      config.includes('import jetpackNewsletter from "@emdashjetpack/newsletter";') &&
+        config.includes("        jetpackNewsletter,"),
+    );
+    config = config
+      .replace('import jetpackNewsletter from "@emdashjetpack/newsletter";\n', "")
+      .replace("        jetpackNewsletter,\n", "");
+  } else {
+    config = config.replace(
+      "        jetpackNewsletter,",
+      `        { ...jetpackNewsletter, id: "${newsletterId}" },`,
+    );
+  }
   if (testNpmPackages) {
     writeFileSync(
       join(site, "src/link-monitor-hosts.mjs"),
@@ -556,7 +738,7 @@ try {
   const dependencies = [
     "emdashjetpack",
     ...(testNpmPackages ? npmAddons : starterAddons).map((addon) => `@emdashjetpack/${addon}`),
-    "@emdashjetpack/astro/integration",
+    "@emdashjetpack/astro/integration-membership",
   ];
   const resolved = JSON.parse(
     execFileSync(
@@ -598,6 +780,7 @@ try {
         env: {
           ...process.env,
           PUBLIC_JETPACK_CORE_PLUGIN_ID: coreId,
+          PUBLIC_JETPACK_NEWSLETTER_PLUGIN_ID: newsletterId,
           ASTRO_DEV_BACKGROUND: "0",
           ASTRO_TELEMETRY_DISABLED: "1",
           WRANGLER_SEND_METRICS: "false",
@@ -640,41 +823,13 @@ try {
   assert.ok(cookie, "Dev setup did not establish an admin session");
   const adminHeaders = { Cookie: cookie, "X-EmDash-Request": "1" };
   if (registryCoreVersion) {
-    const base = "/_emdash/api/admin/plugins";
-    const candidate = {
-      did: "did:plc:ldzgvxqlbij5imfwfhbsxyou",
-      slug: coreSlug,
-      version: registryCoreVersion,
-    };
-    const verified = await postJson(origin, base + "/registry/verify", candidate, {
-      headers: adminHeaders,
-    });
-    const installed = await postJson(
-      origin,
-      base + "/registry/install",
-      {
-        ...candidate,
-        acknowledgedDeclaredAccess: verified.capabilities,
-        acknowledgedMcpTools: verified.mcpTools,
-        acknowledgedPublicRoutes: verified.publicRoutes,
-        acknowledgedProfileCid: verified.verification.profileCid,
-        acknowledgedReleaseCid: verified.verification.releaseCid,
-      },
-      { headers: adminHeaders, status: 201 },
+    coreId = await installFromRegistry(origin, adminHeaders, coreSlug, registryCoreVersion);
+  }
+  if (registryNewsletterVersion) {
+    assert.equal(
+      await installFromRegistry(origin, adminHeaders, newsletterSlug, registryNewsletterVersion),
+      newsletterId,
     );
-    assert.equal(installed.version, registryCoreVersion);
-    assert.equal(installed.verification.releaseCid, verified.verification.releaseCid);
-    coreId = installed.pluginId;
-    assert.match(coreId, /^r_[a-z2-7]{16}$/);
-    const list = await request(origin, base, { headers: adminHeaders });
-    const { data } = await list.json();
-    assert.deepEqual(
-      data.items
-        .filter((item) => item.id === coreId)
-        .map(({ source, status }) => ({ source, status })),
-      [{ source: "registry", status: "active" }],
-    );
-    console.log(`Installed Core ${registryCoreVersion} from the public registry at ${coreId}`);
   }
   // The runtime reads the canonical site URL on startup, and dev setup just created it.
   await stopServer();
@@ -694,7 +849,7 @@ try {
     "The Astro beacon did not use the installed Core route",
   );
   assert.match(page, /action="\/_emdash\/api\/plugins\/emdashjetpack-crm\/leads"/);
-  assert.match(page, /action="\/_emdash\/api\/plugins\/emdashjetpack-newsletter\/subscribe"/);
+  assert.ok(page.includes(`action="${newsletterPath}/subscribe"`));
 
   assert.deepEqual(await postJson(origin, coreRoute("beacon"), { path: "/jetpack" }), {
     accepted: true,
@@ -728,42 +883,7 @@ try {
   assert.equal(invalid.error, "invalid_payload");
   assert.equal(lead.ok, true);
   assert.equal(lead.created, true);
-  assert.deepEqual(
-    await postJson(origin, `${newsletterPath}/subscribe`, { email: subscriberEmail }),
-    { ok: true, status: "pending" },
-  );
-
-  const emailLink = await waitFor(() => {
-    for (const [match] of log.matchAll(/https?:\/\/[^\s"'\\<>]+/g)) {
-      if (!URL.canParse(match)) continue;
-      const url = new URL(match);
-      if (
-        url.origin === origin &&
-        url.pathname === `${newsletterPath}/confirm` &&
-        url.searchParams.get("token")
-      )
-        return url;
-    }
-  }, "the local confirmation email");
-  const visit = await request(origin, emailLink);
-  assert.equal(visit.status, 303);
-  const formUrl = new URL(visit.headers.get("Location"), origin);
-  assert.equal(formUrl.pathname, "/jetpack/newsletter");
-  const form = await request(origin, formUrl);
-  assert.equal(form.status, 200);
-  assert.match(await form.text(), /Confirm subscription/);
-  assert.deepEqual(localState(), { ...leadState, subscription: "pending" });
-
-  const confirmation = await request(origin, `${newsletterPath}/subscription-action`, {
-    method: "POST",
-    headers: { origin },
-    body: new URLSearchParams({ action: "confirm", token: formUrl.searchParams.get("token") }),
-  });
-  assert.equal(confirmation.status, 303);
-  assert.equal(confirmation.headers.get("Location"), "/jetpack/newsletter?result=confirmed");
-  const complete = await request(origin, confirmation.headers.get("Location"));
-  assert.match(await complete.text(), /Your subscription is confirmed/);
-  assert.deepEqual(localState(), { ...leadState, subscription: "confirmed" });
+  await verifyStandaloneNewsletter(origin, adminHeaders, leadState);
   assert.deepEqual(
     await postJson(origin, `${newsletterPath}/subscribe`, {
       email: subscriberEmail,
@@ -798,7 +918,7 @@ try {
   await verifyMigratedSeo(origin, adminHeaders);
   await verifyMembership(origin);
   console.log(
-    "Starter smoke passed: HTTP checks for Core admin, editor link suggestions, analytics, leads, newsletter confirmation, related posts, migrated SEO and redirects, and membership.",
+    "Starter smoke passed: HTTP checks for Core admin, editor link suggestions, analytics, leads, standalone Newsletter signup, confirmation and unsubscribe, related posts, migrated SEO and redirects, and membership.",
   );
 } catch (error) {
   console.error(log.replace(/token=[a-f0-9]+/gi, "token=[redacted]"));

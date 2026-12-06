@@ -34,7 +34,7 @@ const ADD_ONS = [
     name: "Newsletter",
     package: "newsletter",
     setup:
-      "Set up EmDash email and add NewsletterForm.astro from the Astro companion. Register @emdashjetpack/astro/integration in Astro’s integrations array, then test signup and confirmation.",
+      "Set up EmDash email. In Newsletter admin, copy the signup form into a public page template and save its path as Signup page path. Test signup, email confirmation, and unsubscribe.",
     issue: 18,
   },
   {

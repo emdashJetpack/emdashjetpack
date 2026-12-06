@@ -80,14 +80,14 @@ pnpm run starter:pack
 
 Either copy the generated directory or extract `dist/emdashjetpack-starter.tar.gz` on the destination machine. Run `pnpm install` and `pnpm dev` there. The archive includes a lockfile for `pnpm install --frozen-lockfile`. Dependencies outside Jetpack still resolve through pnpm. The portable starter includes the Astro companion and registers the six bundled plugins under `sandboxed`.
 
-For a registry-managed site, install the desired plugins from EmDash admin and use the Astro companion for the site-facing components and newsletter links. Use one installation method per plugin slug.
+For a registry-managed site, install the desired plugins from EmDash admin. For Newsletter, copy its signup form from the plugin admin and save the page path. The Astro companion offers optional site-facing components. Use one installation method per plugin slug. [Newsletter setup](../newsletter#setup)
 
 ## Add Jetpack to an existing EmDash site
 
 Match `astro.config.mjs` in this package:
 
 1. `emdash({ database, storage, sandboxed: [...], sandboxRunner: "@emdash-cms/cloudflare/sandbox" })` for Cloudflare.
-2. `jetpackNewsletterPages()` from `@emdashjetpack/astro/integration` when using Newsletter.
+2. Use the signup form from Newsletter admin for a standalone setup. The starter demo uses the Astro companion’s form and `jetpackNewsletterPages()`.
 3. Enable `worker_loaders` in `wrangler.jsonc` when using sandboxed plugins.
 
 Link Monitor is optional; add its descriptor to `sandboxed`. The standard Link Monitor uses a declared host allowlist. Choose Link Monitor Unrestricted only when content links to destinations that cannot be covered by a fixed allowlist.

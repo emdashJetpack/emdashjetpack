@@ -250,7 +250,7 @@ describe("runtime integration", () => {
     );
     for (const [name, activation] of [
       ["crm", "LeadCaptureForm.astro"],
-      ["newsletter", "@emdashjetpack/astro/integration in"],
+      ["newsletter", "save its path as Signup page path"],
       ["link-monitor", "the same allowedHosts list"],
       ["link-monitor-unrestricted", "unrestricted outbound network access"],
       ["memberships", "PaywallGate.astro"],

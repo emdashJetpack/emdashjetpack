@@ -95,7 +95,21 @@ export const SubscriberRecordSchema = z.object({
 });
 export type SubscriberRecord = z.infer<typeof SubscriberRecordSchema>;
 
+export const NewsletterSignupPageSchema = z
+  .string()
+  .trim()
+  .max(512)
+  .refine(
+    (path) =>
+      path === "" ||
+      (/^\/(?!\/)[\w./~-]*$/.test(path) &&
+        !/^\/_emdash(?:\/|$)/i.test(path) &&
+        new URL(path, "https://newsletter.invalid").pathname === path),
+    "Enter a public page path on this site, such as /newsletter.",
+  );
+
 export const NewsletterConfigSchema = z.object({
+  signupPage: NewsletterSignupPageSchema.default(""),
   digest: z
     .object({
       enabled: z.boolean().default(false),

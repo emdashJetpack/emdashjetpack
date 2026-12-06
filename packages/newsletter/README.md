@@ -6,7 +6,10 @@ Newsletter collects double opt-in subscriptions and can email confirmed subscrib
 
 1. Configure your site's [EmDash email provider](https://docs.emdashcms.com/guides/email/) and send a test email.
 2. Install Newsletter through EmDash Admin's Registry when available, or run `npm install @emdashjetpack/newsletter` and register its default descriptor under `sandboxed` in your EmDash integration. Use one install method per site and confirm Newsletter is active in **Plugins**. [npm configuration example](../../README.md#install-add-ons-from-npm)
-3. Install the [Jetpack Astro companion](../astro/README.md#setup). Add `NewsletterForm.astro` to your signup page and register `@emdashjetpack/astro/integration` to serve the confirmation and unsubscribe page. For a Registry install, set `PUBLIC_JETPACK_NEWSLETTER_PLUGIN_ID` to the Newsletter runtime ID shown in its Admin URL, then restart or rebuild the site.
+3. Open **Newsletter** in EmDash Admin. Copy the full **Signup form** snippet into a public page template on the same site, then publish or deploy that page. Use a template that renders the form and allows its script.
+4. Enter that page’s path, such as `/newsletter`, in **Signup page path** and save. Newsletter uses that page for signup feedback and for the buttons that confirm or unsubscribe a reader. The snippet includes the installed plugin’s route automatically.
+
+This setup works with the Registry install without `@emdashjetpack/astro` or a plugin ID environment variable. Already using the Astro companion’s `/jetpack/newsletter` route? You can keep it by leaving **Signup page path** blank. To switch, deploy the copied snippet and save its path before removing the Astro newsletter integration. Existing subscribers and email links continue to work after the switch.
 
 ## Verify delivery
 
@@ -22,5 +25,7 @@ The plugin stores subscriber addresses, list IDs, subscription status, confirmat
 ## Subscription and digest behavior
 
 The public subscribe route accepts an email and an optional `listId`, which defaults to `default`. One normalized email belongs to one list per site. A request for a different list returns `list_mismatch` and preserves the existing subscription. A confirmed subscriber on the same list receives `confirmed` without another email. An unsubscribed address can join its original list again through double opt-in. This keeps the subscriber record and issues fresh confirmation and unsubscribe links.
+
+The copyable form signs readers up for the configured digest list. Opening a confirmation or unsubscribe link displays a button. The plugin changes the subscription only when the reader submits that action.
 
 Publish digests go to currently confirmed subscribers on the configured list. Newsletter admin shows pending, delivered, failed, uncertain, and skipped recipient counts for the ten most recent jobs. An interrupted send has an uncertain outcome and is kept for review. Retryable sends have a three-attempt limit.

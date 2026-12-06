@@ -1,5 +1,11 @@
 # @emdashjetpack/newsletter
 
+## 0.6.0
+
+### Minor Changes
+
+- Set up Newsletter from EmDash Admin with a copyable signup form and a saved page path. Newsletter handles confirmation and unsubscribe through its public routes without the Astro companion. The existing Astro flow remains available, and the Jetpack Core setup guide explains the new path.
+
 ## 0.5.2
 
 ### Patch Changes

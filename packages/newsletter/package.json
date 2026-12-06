@@ -1,6 +1,6 @@
 {
   "name": "@emdashjetpack/newsletter",
-  "version": "0.5.2",
+  "version": "0.6.0",
   "description": "Double opt-in subscriptions and publish digests for EmDash.",
   "license": "MIT",
   "repository": {

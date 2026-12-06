@@ -1,11 +1,12 @@
 import { blocks, elements, type BlockInteraction } from "@emdash-cms/blocks/server";
 import type { NewsletterConfig } from "../../../shared/src/schemas.ts";
-import { NewsletterConfigSchema } from "../../../shared/src/schemas.ts";
+import { NewsletterConfigSchema, NewsletterSignupPageSchema } from "../../../shared/src/schemas.ts";
 import { pluginRoute, type PluginContext } from "emdash/plugin";
 
 import { loadNewsletterConfig, saveNewsletterConfig } from "../modules/config.js";
 import { recentDigestJobs } from "../modules/digest.js";
 import { subscribers } from "../modules/subscription-links.js";
+import { signupFormSnippet } from "./signup-form.js";
 
 async function dashboardResponse(ctx: PluginContext, config: NewsletterConfig) {
   const collection = subscribers(ctx);
@@ -23,6 +24,21 @@ async function dashboardResponse(ctx: PluginContext, config: NewsletterConfig) {
       blocks.context(
         `Subscribers: ${total}. Confirmed: ${confirmed} · Pending: ${pending} · Unsubscribed: ${unsubscribed}.`,
       ),
+      blocks.header("Signup form"),
+      blocks.context(
+        "Copy the entire snippet into a public page template on this site. Save that page’s path below so signup, confirmation, and unsubscribe can return to the form.",
+      ),
+      blocks.code({ code: signupFormSnippet(ctx) }),
+      blocks.form({
+        blockId: "newsletter-signup",
+        fields: [
+          elements.textInput("signup-page", "Signup page path", {
+            initialValue: config.signupPage,
+            placeholder: "/newsletter",
+          }),
+        ],
+        submit: { label: "Save signup page", actionId: "save-signup-page" },
+      }),
       blocks.context(
         `Publish digest queues emails for confirmed subscribers on the "${config.digest.listId}" list when a post is published in: ${config.digest.collections.join(", ")}.`,
       ),
@@ -51,6 +67,26 @@ export const adminRoute = pluginRoute({
   request: { body: "json" },
   handler: async (routeCtx, ctx) => {
     const input = routeCtx.input as BlockInteraction;
+
+    if (input.type === "form_submit" && input.action_id === "save-signup-page") {
+      const current = await loadNewsletterConfig(ctx);
+      const path = NewsletterSignupPageSchema.safeParse(input.values["signup-page"]);
+      if (!path.success) {
+        return {
+          ...(await dashboardResponse(ctx, current)),
+          toast: {
+            message: "Enter a public page path on this site, such as /newsletter.",
+            type: "error" as const,
+          },
+        };
+      }
+      const next = { ...current, signupPage: path.data };
+      await saveNewsletterConfig(ctx, next);
+      return {
+        ...(await dashboardResponse(ctx, next)),
+        toast: { message: "Signup page saved", type: "success" as const },
+      };
+    }
 
     if (input.type === "form_submit" && input.action_id === "save-newsletter") {
       const current = await loadNewsletterConfig(ctx);
