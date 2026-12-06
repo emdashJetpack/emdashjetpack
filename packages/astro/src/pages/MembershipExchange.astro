@@ -1,5 +1,5 @@
 ---
-import { JETPACK_MEMBERSHIPS_PLUGIN_ID, pluginPublicBasePath } from "../index.js";
+import { JETPACK_MEMBERSHIPS_PLUGIN_ID, jetpackPluginBasePath } from "../plugin-paths.js";
 import { SESSION_COOKIE } from "../membership-session.js";
 
 export const prerender = false;
@@ -22,7 +22,7 @@ const responseHeaders = { Location: redirect, "Cache-Control": "private, no-stor
 if (!token) return new Response(null, { status: 303, headers: responseHeaders });
 
 const sessionUrl = new URL(
-  `${pluginPublicBasePath(JETPACK_MEMBERSHIPS_PLUGIN_ID)}/session`,
+  `${jetpackPluginBasePath(JETPACK_MEMBERSHIPS_PLUGIN_ID)}/session`,
   Astro.url,
 );
 try {

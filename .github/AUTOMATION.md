@@ -13,6 +13,6 @@ Set variables under **Settings → Secrets and variables → Actions**. CI runs 
 
 ## Versioning and GitHub Releases
 
-The version workflow opens a Version Packages PR. After the version changes land on `main`, GitHub release notes checks the registry bundles and records a release per changed plugin. Tags include the plugin slug, for example `emdashjetpack-newsletter-v0.4.0`. Notes come from that package’s changelog. A retry skips existing releases and uses an existing tag only when it points to the matching package version.
+The version workflow opens a Version Packages PR. After the version changes land on `main`, GitHub release notes checks the registry bundles and records a release for each changed plugin and for the Astro companion. Tags include the plugin slug, for example `emdashjetpack-newsletter-v0.4.0`. Notes come from that package’s changelog. A retry skips existing releases and uses an existing tag only when it points to the matching package version.
 
-A manual run on `main` checks all current plugin versions with changelogs so it can recover a missed release. GitHub release notes record source versions. The [registry publication and verification steps](../.changeset/README.md#registry-publication) run separately.
+A manual run on `main` checks current plugin and Astro companion versions with changelogs so it can recover a missed release. GitHub release notes record source versions. Follow the separate [npm publication](../.changeset/README.md#npm-publication) and [registry publication](../.changeset/README.md#registry-publication) steps for the packages being released.

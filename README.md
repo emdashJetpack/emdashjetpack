@@ -26,7 +26,7 @@ The starter includes Core, CRM, Newsletter, Memberships, AI, and Social. Configu
 
 | Plugin                                              | What it does                                                                                                |
 | --------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| [Core](packages/core)                               | Records daily pageview counts without cookies and recommends related posts.                                 |
+| [Core](packages/core)                               | Adds editor link suggestions, cookie-free pageviews, related posts, and Jetpack Setup.                      |
 | [CRM](packages/crm)                                 | Captures form submissions as contacts and records follow-up context.                                        |
 | [Newsletter](packages/newsletter)                   | Manages double opt-in subscriptions and queues optional publish digests through your site's email provider. |
 | [Link Monitor](packages/link-monitor)               | Reports broken links, internal redirects, and entries with no incoming links. Adds an SEO checklist.        |
@@ -39,7 +39,9 @@ The [Astro companion](packages/astro) supplies site-facing components and integr
 
 ## Add Jetpack to an existing site
 
-Enable an EmDash sandbox runner. Install a plugin from the EmDash registry when its release is listed, or build from this repository and register its descriptor under `sandboxed` in your Astro configuration. Use one installation method per plugin slug. [EmDash plugin installation](https://docs.emdashcms.com/plugins/installing/)
+Enable an EmDash sandbox runner. Find **EmDash Jetpack** in the public plugin registry, review its permissions, and install Core. Open **Jetpack** in EmDash Admin to use Jetpack Setup. The guide links to the add-on listings and explains what each add-on needs. [Core directory listing](https://plugins.emdashcms.com/plugins/@alexasomba.bsky.social/emdashjetpack)
+
+If your site manages plugins in Astro config, install `emdashjetpack` from npm and register its descriptor under `sandboxed`. Choose one installation path per plugin on a site. Install `@emdashjetpack/astro` to add the analytics beacon, related posts, or an optional add-on’s components. [Core npm setup](packages/core/README.md#install-from-npm) · [Astro setup](packages/astro/README.md#setup)
 
 Use the starter as a working example for sandbox registration, Astro components, and newsletter and membership pages. Configure an EmDash email provider for production newsletters. Deploying the Cloudflare sandbox requires a Workers paid plan and the Worker Loader binding. [Starter configuration](packages/starter/astro.config.mjs) · [EmDash email setup](https://docs.emdashcms.com/guides/email/) · [Sandbox setup](https://docs.emdashcms.com/deployment/plugin-sandbox/)
 
@@ -69,7 +71,7 @@ pnpm run test:matrix
 
 CI validates manifests and registry bundles, checks types, runs Workerd tests, builds the packages, and exercises analytics, lead capture, and newsletter confirmation through the starter's HTTP routes. The compatibility matrix targets EmDash 1.6 and 1.7. The starter runs on 1.7. [Pinned compatibility profiles](compatibility/emdash-versions.json) · [GitHub automation](.github/AUTOMATION.md)
 
-Include a Changeset when a contribution changes a publishable plugin. GitHub release notes and EmDash registry publication are separate steps. [Versioning and release guide](.changeset/README.md)
+Include a Changeset when a contribution changes a publishable plugin. GitHub releases, npm publication, and EmDash registry publication have separate verification steps. [Versioning and release guide](.changeset/README.md)
 
 ## Get help
 

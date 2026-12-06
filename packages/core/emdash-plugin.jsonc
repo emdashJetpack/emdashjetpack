@@ -10,7 +10,10 @@
   "repo": "https://github.com/emdashJetpack/emdashjetpack",
 
   "name": "EmDash Jetpack",
-  "description": "Privacy-first analytics, related posts, and editorial essentials for EmDash CMS.",
+  "description": "Cookie-free pageviews, related posts, editor link suggestions, and a setup guide for Jetpack add-ons.",
+  "sections": {
+    "installation": "Install EmDash Jetpack and review its permissions. Open Jetpack in EmDash Admin to find Jetpack Setup, try the editor’s internal link suggestions, and choose optional add-ons. For pageviews and related posts on your public site, follow the Astro setup instructions in the guide.",
+  },
 
   "capabilities": ["content:read", "content:revisions:read", "schema:read", "taxonomies:read"],
   "allowedHosts": [],

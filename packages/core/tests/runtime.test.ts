@@ -187,12 +187,39 @@ describe("runtime integration", () => {
     expect(await host.inspect.kv.get(current)).toMatchObject({ path: "/article", views: 1 });
   });
 
-  it("renders the Jetpack admin settings page", async () => {
+  it("guides add-on setup from the Jetpack admin page and retains settings", async () => {
     host = await createPluginRuntimeTestHost();
     await host.actions.plugin.activate();
 
     const page = await host.admin.loadPage("/jetpack");
-    expect(page.blocks.some((block) => block.type === "header")).toBe(true);
-    expect(page.blocks.some((block) => block.type === "form")).toBe(true);
+    expect(page.blocks).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ type: "header", text: "Jetpack Setup" }),
+        expect.objectContaining({
+          type: "section",
+          accessory: expect.objectContaining({
+            label: "Open CRM in Registry",
+            target: expect.objectContaining({
+              kind: "external",
+              url: expect.stringMatching(
+                /\/_emdash\/admin\/plugins\/registry\/did%3Aplc%3A[^/]+\/emdashjetpack-crm$/,
+              ),
+            }),
+          }),
+        }),
+        expect.objectContaining({
+          type: "section",
+          text: expect.stringContaining("Public release pending"),
+          accessory: expect.objectContaining({
+            label: "Track Newsletter",
+            target: {
+              kind: "external",
+              url: "https://github.com/emdashJetpack/emdashjetpack/issues/18",
+            },
+          }),
+        }),
+        expect.objectContaining({ type: "form" }),
+      ]),
+    );
   });
 });

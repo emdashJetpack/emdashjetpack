@@ -15,10 +15,20 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
+import { parseArgs } from "node:util";
 
 import { fixtureToken } from "./fixtures/membership-token.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
+const { values } = parseArgs({
+  args: process.argv.slice(2).filter((arg) => arg !== "--"),
+  options: { npm: { type: "boolean" }, "registry-core": { type: "string" } },
+});
+const testNpmPackages = values.npm;
+const registryCoreVersion = values["registry-core"];
+const coreSlug = "emdashjetpack";
+let coreId = coreSlug;
+const coreRoute = (subpath) => `/_emdash/api/plugins/${coreId}/${subpath}`;
 const scratch = mkdtempSync(join(tmpdir(), "jetpack-starter-smoke-"));
 const archive = join(scratch, "starter.tar.gz");
 const site = join(scratch, "emdashjetpack-starter");
@@ -117,7 +127,7 @@ async function verifyRelatedPosts(origin, headers) {
     "2022-01-01T00:00:00.000Z",
     term,
   );
-  const route = `/_emdash/api/plugins/emdashjetpack/related?collection=posts&id=${source.id}`;
+  const route = `${coreRoute("related")}?collection=posts&id=${source.id}`;
   async function readRelated() {
     const result = await request(origin, route);
     assert.equal(result.status, 200);
@@ -130,6 +140,19 @@ async function verifyRelatedPosts(origin, headers) {
     },
     "taxonomy-ranked content",
     10_000,
+  );
+
+  const suggestions = await postJson(
+    origin,
+    `${posts}/${source.id}/plugin-extensions/${coreId}/panel/internal-link-suggestions`,
+    { type: "panel_load" },
+    { headers },
+  );
+  assert.ok(
+    suggestions.blocks.some(
+      (block) => block.type === "section" && block.text.includes("/posts/ranked-fixture"),
+    ),
+    "The saved editor did not suggest the published post with a shared tag",
   );
 
   const page = await request(origin, "/posts/source-fixture");
@@ -345,11 +368,44 @@ try {
     stdio: "inherit",
   });
   execFileSync("tar", ["-xzf", archive, "-C", scratch], { stdio: "inherit" });
-  execFileSync("pnpm", ["install", "--frozen-lockfile"], { cwd: site, stdio: "inherit" });
+  if (testNpmPackages) {
+    const manifestPath = join(site, "package.json");
+    const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
+    for (const [folder, basename] of [
+      ["core", "emdashjetpack"],
+      ["astro", "emdashjetpack-astro"],
+    ]) {
+      const pkg = JSON.parse(readFileSync(join(root, "packages", folder, "package.json"), "utf8"));
+      const filename = `${basename}-${pkg.version}.tgz`;
+      execFileSync("pnpm", ["--filter", pkg.name, "pack", "--pack-destination", site], {
+        cwd: root,
+        stdio: "inherit",
+      });
+      manifest.dependencies[pkg.name] = `file:./${filename}`;
+    }
+    writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
+  }
+  execFileSync(
+    "pnpm",
+    ["install", testNpmPackages ? "--no-frozen-lockfile" : "--frozen-lockfile"],
+    {
+      cwd: site,
+      stdio: "inherit",
+    },
+  );
 
   // Wire the provider fixture only in the disposable copy.
   const configPath = join(site, "astro.config.mjs");
-  const config = readFileSync(configPath, "utf8");
+  let config = readFileSync(configPath, "utf8");
+  if (registryCoreVersion) {
+    assert.ok(
+      config.includes('import jetpack from "emdashjetpack";') &&
+        config.includes("        jetpack,"),
+    );
+    config = config
+      .replace('import jetpack from "emdashjetpack";\n', "")
+      .replace("        jetpack,\n", "");
+  }
   const runner = 'sandboxRunner: "@emdash-cms/cloudflare/sandbox"';
   assert.ok(config.includes(runner), "Starter is missing its Cloudflare sandbox runner");
   for (const file of ["membership-sandbox.mjs", "membership-token.mjs"]) {
@@ -405,6 +461,7 @@ try {
         cwd: site,
         env: {
           ...process.env,
+          PUBLIC_JETPACK_CORE_PLUGIN_ID: coreId,
           ASTRO_DEV_BACKGROUND: "0",
           ASTRO_TELEMETRY_DISABLED: "1",
           WRANGLER_SEND_METRICS: "false",
@@ -445,6 +502,44 @@ try {
     .map((line) => line.split(";", 1)[0])
     .join("; ");
   assert.ok(cookie, "Dev setup did not establish an admin session");
+  const adminHeaders = { Cookie: cookie, "X-EmDash-Request": "1" };
+  if (registryCoreVersion) {
+    const base = "/_emdash/api/admin/plugins";
+    const candidate = {
+      did: "did:plc:ldzgvxqlbij5imfwfhbsxyou",
+      slug: coreSlug,
+      version: registryCoreVersion,
+    };
+    const verified = await postJson(origin, base + "/registry/verify", candidate, {
+      headers: adminHeaders,
+    });
+    const installed = await postJson(
+      origin,
+      base + "/registry/install",
+      {
+        ...candidate,
+        acknowledgedDeclaredAccess: verified.capabilities,
+        acknowledgedMcpTools: verified.mcpTools,
+        acknowledgedPublicRoutes: verified.publicRoutes,
+        acknowledgedProfileCid: verified.verification.profileCid,
+        acknowledgedReleaseCid: verified.verification.releaseCid,
+      },
+      { headers: adminHeaders, status: 201 },
+    );
+    assert.equal(installed.version, registryCoreVersion);
+    assert.equal(installed.verification.releaseCid, verified.verification.releaseCid);
+    coreId = installed.pluginId;
+    assert.match(coreId, /^r_[a-z2-7]{16}$/);
+    const list = await request(origin, base, { headers: adminHeaders });
+    const { data } = await list.json();
+    assert.deepEqual(
+      data.items
+        .filter((item) => item.id === coreId)
+        .map(({ source, status }) => ({ source, status })),
+      [{ source: "registry", status: "active" }],
+    );
+    console.log(`Installed Core ${registryCoreVersion} from the public registry at ${coreId}`);
+  }
   // The runtime reads the canonical site URL on startup, and dev setup just created it.
   await stopServer();
   await startServer();
@@ -458,14 +553,16 @@ try {
   assert.equal(exchange.status, 303);
   assert.equal(exchange.headers.get("Location"), "/jetpack");
   assert.equal(exchange.headers.get("Cache-Control"), "private, no-store");
-  assert.match(page, /\/_emdash\/api\/plugins\/emdashjetpack\/beacon/);
+  assert.ok(
+    page.includes(coreRoute("beacon")),
+    "The Astro beacon did not use the installed Core route",
+  );
   assert.match(page, /action="\/_emdash\/api\/plugins\/emdashjetpack-crm\/leads"/);
   assert.match(page, /action="\/_emdash\/api\/plugins\/emdashjetpack-newsletter\/subscribe"/);
 
-  assert.deepEqual(
-    await postJson(origin, "/_emdash/api/plugins/emdashjetpack/beacon", { path: "/jetpack" }),
-    { accepted: true },
-  );
+  assert.deepEqual(await postJson(origin, coreRoute("beacon"), { path: "/jetpack" }), {
+    accepted: true,
+  });
   const lead = await postJson(origin, "/_emdash/api/plugins/emdashjetpack-crm/leads", {
     email: leadEmail,
     name: "Starter Smoke",
@@ -538,12 +635,27 @@ try {
     }),
     { ok: false, error: "list_mismatch" },
   );
-  const adminHeaders = { Cookie: cookie, "X-EmDash-Request": "1" };
+  const guide = await postJson(
+    origin,
+    coreRoute("admin"),
+    { type: "page_load", page: "/jetpack" },
+    {
+      headers: adminHeaders,
+    },
+  );
+  const candidateCore = JSON.parse(readFileSync(join(root, "packages/core/package.json"), "utf8"));
+  if (!registryCoreVersion || registryCoreVersion === candidateCore.version) {
+    assert.ok(
+      guide.blocks.some((block) => block.type === "header" && block.text === "Jetpack Setup"),
+    );
+    assert.ok(guide.blocks.some((block) => block.accessory?.label === "Open CRM in Registry"));
+    assert.ok(guide.blocks.some((block) => block.accessory?.label === "Track Newsletter"));
+  }
   await verifyRelatedPosts(origin, adminHeaders);
   await verifyMigratedSeo(origin, adminHeaders);
   await verifyMembership(origin);
   console.log(
-    "Starter smoke passed: real HTTP checks for analytics, leads, newsletter confirmation, related posts, migrated SEO and redirects, and membership.",
+    "Starter smoke passed: HTTP checks for Core admin, editor link suggestions, analytics, leads, newsletter confirmation, related posts, migrated SEO and redirects, and membership.",
   );
 } catch (error) {
   console.error(log.replace(/token=[a-f0-9]+/gi, "token=[redacted]"));

@@ -1,9 +1,18 @@
 {
   "name": "emdashjetpack",
-  "version": "0.2.0",
-  "private": true,
+  "version": "0.3.0",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/emdashJetpack/emdashjetpack.git",
+    "directory": "packages/core"
+  },
   "files": [
-    "dist",
+    "dist/index.mjs",
+    "dist/index.d.mts",
+    "dist/plugin.mjs",
+    "dist/plugin.d.mts",
+    "dist/manifest.json",
     "emdash-plugin.jsonc"
   ],
   "type": "module",
@@ -15,6 +24,9 @@
     },
     "./sandbox": "./dist/plugin.mjs"
   },
+  "publishConfig": {
+    "access": "public"
+  },
   "scripts": {
     "validate": "emdash-plugin validate",
     "build": "emdash-plugin build",
@@ -22,12 +34,11 @@
     "test": "emdash-plugin validate && vp test run",
     "bundle": "emdash-plugin bundle",
     "login": "emdash-plugin login",
-    "publish": "emdash-plugin publish",
-    "release:setup": "emdash-plugin release setup"
+    "release:setup": "emdash-plugin release setup",
+    "registry:publish": "emdash-plugin publish"
   },
-  "dependencies": {
-    "@emdash-cms/blocks": "1.7.0",
-    "@emdashjetpack/shared": "workspace:*"
+  "devDependencies": {
+    "@emdash-cms/blocks": "1.7.0"
   },
   "peerDependencies": {
     "emdash": "^1.6.0"

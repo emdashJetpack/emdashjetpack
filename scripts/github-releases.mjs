@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
@@ -29,9 +29,16 @@ function versionAt(ref, path) {
   return JSON.parse(git(["show", object])).version;
 }
 
+const astroDir = join(root, "packages", "astro");
+const astro = JSON.parse(readFileSync(join(astroDir, "package.json"), "utf8"));
+const packages = [
+  ...pluginPackages(root),
+  { dir: astroDir, name: astro.name, slug: "emdashjetpack-astro", version: astro.version },
+];
+
 const releases = [];
-for (const { dir, name, slug, version } of pluginPackages(root)) {
-  assert.ok(isPluginSlug(slug), `Invalid registry slug for ${name}`);
+for (const { dir, name, slug, version } of packages) {
+  assert.ok(isPluginSlug(slug), `Invalid release slug for ${name}`);
   assert.ok(isPluginVersion(version), `Invalid release version for ${name}`);
   const path = relative(root, join(dir, "package.json"));
   if (base && versionAt(base, path) === version) continue;

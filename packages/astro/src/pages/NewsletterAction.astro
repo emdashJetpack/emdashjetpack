@@ -1,5 +1,5 @@
 ---
-import { JETPACK_NEWSLETTER_PLUGIN_ID, pluginPublicBasePath } from "../index.ts";
+import { JETPACK_NEWSLETTER_PLUGIN_ID, jetpackPluginBasePath } from "../plugin-paths.ts";
 
 Astro.response.headers.set("Cache-Control", "private, no-store");
 // Chromium omits Origin on native form navigations with no-referrer.
@@ -27,7 +27,7 @@ const message = result === "confirmed" ? "Your subscription is confirmed."
 		<main>
 			<h1>Newsletter subscription</h1>
 			{valid ? (
-				<form method="post" action={`${pluginPublicBasePath(JETPACK_NEWSLETTER_PLUGIN_ID)}/subscription-action`}>
+				<form method="post" action={`${jetpackPluginBasePath(JETPACK_NEWSLETTER_PLUGIN_ID)}/subscription-action`}>
 					<input type="hidden" name="action" value={action} />
 					<input type="hidden" name="token" value={token} />
 					<button type="submit">{actionLabel}</button>
