@@ -1,5 +1,5 @@
 ---
-import { JETPACK_CRM_PLUGIN_ID, pluginPublicBasePath } from "../index.ts";
+import { JETPACK_CRM_PLUGIN_ID, jetpackPluginBasePath } from "../plugin-paths.ts";
 
 interface Props {
 	pluginBasePath?: string;
@@ -10,7 +10,7 @@ interface Props {
 }
 
 const {
-	pluginBasePath = pluginPublicBasePath(JETPACK_CRM_PLUGIN_ID),
+	pluginBasePath = jetpackPluginBasePath(JETPACK_CRM_PLUGIN_ID),
 	source = "website",
 	tags = [],
 	submitLabel = "Subscribe",

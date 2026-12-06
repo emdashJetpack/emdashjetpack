@@ -77,7 +77,9 @@ function runProfile(dir, profile) {
   const blockKitPlugins = pluginPackages(dir)
     .filter(({ dir: packageDir }) => {
       const pkg = JSON.parse(readFileSync(join(packageDir, "package.json"), "utf8"));
-      return Boolean(pkg.dependencies?.["@emdash-cms/blocks"]);
+      return Boolean(
+        pkg.dependencies?.["@emdash-cms/blocks"] ?? pkg.devDependencies?.["@emdash-cms/blocks"],
+      );
     })
     .map(({ folder }) => folder);
   console.log(`\n==> ${id} (EmDash ${emdash})`);
@@ -92,7 +94,10 @@ function runProfile(dir, profile) {
   });
   for (const folder of blockKitPlugins) {
     updateManifest(join(dir, "packages", folder, "package.json"), (pkg) => {
-      pkg.dependencies["@emdash-cms/blocks"] = blocks;
+      const deps = pkg.dependencies?.["@emdash-cms/blocks"]
+        ? pkg.dependencies
+        : pkg.devDependencies;
+      deps["@emdash-cms/blocks"] = blocks;
     });
   }
 

@@ -1,13 +1,24 @@
 {
   "name": "@emdashjetpack/astro",
-  "version": "0.1.0",
-  "private": true,
+  "version": "0.2.0",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/emdashJetpack/emdashjetpack.git",
+    "directory": "packages/astro"
+  },
+  "files": [
+    "src"
+  ],
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
     "./integration": "./src/integration.ts",
     "./integration-membership": "./src/integration-membership.ts",
     "./components/*": "./src/components/*"
+  },
+  "publishConfig": {
+    "access": "public"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json --noEmit"

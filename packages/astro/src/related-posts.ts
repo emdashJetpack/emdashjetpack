@@ -1,8 +1,4 @@
-const JETPACK_PLUGIN_ID = "emdashjetpack";
-
-function pluginPublicBasePath(slug: string): string {
-  return `/_emdash/api/plugins/${slug}`;
-}
+import { JETPACK_PLUGIN_ID, jetpackPluginBasePath } from "./plugin-paths.js";
 
 export interface JetpackRelatedItem {
   id: string;
@@ -19,7 +15,7 @@ export async function fetchJetpackRelatedPosts(
   collection = "posts",
 ): Promise<JetpackRelatedItem[]> {
   try {
-    const endpoint = new URL(`${pluginPublicBasePath(JETPACK_PLUGIN_ID)}/related`, siteOrigin);
+    const endpoint = new URL(`${jetpackPluginBasePath(JETPACK_PLUGIN_ID)}/related`, siteOrigin);
     endpoint.searchParams.set("collection", collection);
     endpoint.searchParams.set("id", contentId);
     const response = await fetch(endpoint, {

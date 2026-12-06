@@ -1,5 +1,5 @@
 ---
-import { JETPACK_PLUGIN_ID, pluginPublicBasePath } from "../index.ts";
+import { JETPACK_PLUGIN_ID, jetpackPluginBasePath } from "../plugin-paths.ts";
 
 interface Props {
 	pluginBasePath?: string;
@@ -8,7 +8,7 @@ interface Props {
 }
 
 const {
-	pluginBasePath = pluginPublicBasePath(JETPACK_PLUGIN_ID),
+	pluginBasePath = jetpackPluginBasePath(JETPACK_PLUGIN_ID),
 	path = Astro.url.pathname,
 	contentId,
 } = Astro.props;

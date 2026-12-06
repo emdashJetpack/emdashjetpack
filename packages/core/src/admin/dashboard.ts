@@ -4,28 +4,20 @@ import { CoreConfigSchema } from "../../../shared/src/index.ts";
 import { pluginRoute } from "emdash/plugin";
 
 import { loadCoreConfig, saveCoreConfig } from "../modules/config.js";
+import { setupGuide } from "./setup-guide.js";
 
-const MODULE_IDS = [
-  "analytics",
-  "related-posts",
-  "link-monitor",
-  "editorial-polish",
-] as const satisfies readonly CoreModuleId[];
+const MODULE_IDS = ["analytics", "related-posts"] as const satisfies readonly CoreModuleId[];
 
-const MODULE_LABELS: Record<CoreModuleId, string> = {
-  analytics: "Privacy-first analytics",
-  "related-posts": "Related posts",
-  "link-monitor": "Broken link monitor (separate link-monitor plugin)",
-  "editorial-polish": "Editorial polish",
+const MODULE_LABELS: Record<(typeof MODULE_IDS)[number], string> = {
+  analytics: "Cookie-free pageviews",
+  "related-posts": "Related posts and editor link suggestions",
 };
 
-function moduleFormResponse(config: CoreConfig) {
+function moduleFormResponse(config: CoreConfig, siteOrigin: string) {
   return {
     blocks: [
-      blocks.header("EmDash Jetpack"),
-      blocks.context(
-        "Enable or disable Jetpack modules on this site. Network-heavy features ship as separate plugins with their own permissions.",
-      ),
+      ...setupGuide(siteOrigin),
+      blocks.header("Core settings"),
       blocks.form({
         blockId: "jetpack-modules",
         fields: MODULE_IDS.map((id) =>
@@ -44,6 +36,7 @@ export const adminRoute = pluginRoute({
   request: { body: "json" },
   handler: async (routeCtx, ctx) => {
     const input = routeCtx.input as BlockInteraction;
+    const siteOrigin = new URL(routeCtx.request.url).origin;
 
     if (input.type === "form_submit" && input.action_id === "save-modules") {
       const current = await loadCoreConfig(ctx);
@@ -57,12 +50,12 @@ export const adminRoute = pluginRoute({
       const next = CoreConfigSchema.parse({ ...current, modules });
       await saveCoreConfig(ctx, next);
       return {
-        ...moduleFormResponse(next),
+        ...moduleFormResponse(next, siteOrigin),
         toast: { message: "Jetpack settings saved", type: "success" as const },
       };
     }
 
     const config = await loadCoreConfig(ctx);
-    return moduleFormResponse(config);
+    return moduleFormResponse(config, siteOrigin);
   },
 });

@@ -1,5 +1,5 @@
 ---
-import { JETPACK_NEWSLETTER_PLUGIN_ID, pluginPublicBasePath } from "../index.ts";
+import { JETPACK_NEWSLETTER_PLUGIN_ID, jetpackPluginBasePath } from "../plugin-paths.ts";
 
 interface Props {
 	pluginBasePath?: string;
@@ -9,7 +9,7 @@ interface Props {
 }
 
 const {
-	pluginBasePath = pluginPublicBasePath(JETPACK_NEWSLETTER_PLUGIN_ID),
+	pluginBasePath = jetpackPluginBasePath(JETPACK_NEWSLETTER_PLUGIN_ID),
 	listId = "default",
 	submitLabel = "Subscribe",
 	class: className = "",

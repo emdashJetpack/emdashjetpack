@@ -1,4 +1,4 @@
-import { JETPACK_MEMBERSHIPS_PLUGIN_ID, pluginPublicBasePath } from "./index.js";
+import { JETPACK_MEMBERSHIPS_PLUGIN_ID, jetpackPluginBasePath } from "./plugin-paths.js";
 
 const SESSION_COOKIE = "jetpack_member";
 
@@ -10,7 +10,7 @@ export async function checkMemberAccess(
 ): Promise<boolean> {
   if (!sessionToken) return false;
   const url = new URL(
-    `${pluginPublicBasePath(JETPACK_MEMBERSHIPS_PLUGIN_ID)}/session-check`,
+    `${jetpackPluginBasePath(JETPACK_MEMBERSHIPS_PLUGIN_ID)}/session-check`,
     siteOrigin,
   );
   url.searchParams.set("sessionToken", sessionToken);

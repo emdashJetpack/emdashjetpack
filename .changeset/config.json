@@ -7,12 +7,7 @@
   "access": "restricted",
   "baseBranch": "main",
   "updateInternalDependencies": "patch",
-  "ignore": [
-    "@emdashjetpack/shared",
-    "@emdashjetpack/astro",
-    "@emdashjetpack/starter",
-    "create-emdashjetpack"
-  ],
+  "ignore": ["@emdashjetpack/shared", "@emdashjetpack/starter", "create-emdashjetpack"],
   "___experimentalUnsafeOptions_WILL_CHANGE_IN_PATCH": {
     "onlyUpdatePeerDependentsWhenOutOfRange": true
   }
