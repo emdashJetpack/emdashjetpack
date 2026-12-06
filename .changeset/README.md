@@ -17,7 +17,7 @@ pnpm run ci
 pnpm run release:notes
 ```
 
-Changesets consumes the release notes when it updates the versions and changelogs. Run `changeset status` before versioning. After versioning, `pnpm run validate:bundles` checks the exact versions in the registry build, and `release:notes` previews package-qualified tags and changelog entries. The [GitHub workflow](../.github/README.md#versioning-and-github-releases) records those releases after the version changes land.
+Changesets consumes the release notes when it updates the versions and changelogs. Run `changeset status` before versioning. After versioning, `pnpm run validate:bundles` checks the exact versions in the registry build, and `release:notes` previews package-qualified tags and changelog entries. The [GitHub workflow](../.github/AUTOMATION.md#versioning-and-github-releases) records those releases after the version changes land.
 
 Shared, Astro, Create, and Starter stay private workspace packages.
 

@@ -1,74 +1,82 @@
-# emdashjetpack
+# EmDash Jetpack
 
-Monorepo for [EmDash CMS](https://emdashcms.com) growth plugins and site companions.
+Jetpack is a collection of sandboxed EmDash CMS plugins and Astro components for running a publication or content site. Add cookie-free analytics, capture leads, send newsletters, check broken links, or connect membership, translation, and social publishing workflows. Install the plugins your site needs.
 
-| Package                                                              | Role                                                                     |
-| -------------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| `packages/core` (`emdashjetpack`)                                    | Analytics beacon, related posts, core essentials                         |
-| `packages/crm` (`emdashjetpack-crm`)                                 | Lead capture + declared storage                                          |
-| `packages/link-monitor` (`emdashjetpack-link-monitor`)               | Link catalog + scheduled checks (`network:request:unrestricted`)         |
-| `packages/link-monitor-scoped` (`emdashjetpack-link-monitor-scoped`) | Same behavior, HTTP limited to manifest `allowedHosts`                   |
-| `packages/newsletter` (`emdashjetpack-newsletter`)                   | Double opt-in lists via host `email:send` (no ESP hosts in the manifest) |
-| `packages/memberships` (`emdashjetpack-memberships`)                 | DashCommerce subscription token verification for member access           |
-| `packages/ai` (`emdashjetpack-ai`)                                   | Translation drafts (OpenAI, Anthropic, Workers AI, AI Gateway, Google)   |
-| `packages/social` (`emdashjetpack-social`)                           | Post-publish social syndication queue                                    |
-| `packages/shared`                                                    | Zod contracts and KV key helpers                                         |
-| `packages/astro`                                                     | Astro components + plugin slug helpers                                   |
-| `packages/create`                                                    | `create-emdashjetpack` creates a local Astro site                        |
-| `packages/starter`                                                   | EmDash blog (Cloudflare) + sandboxed Jetpack demo                        |
+[Quick start](#quick-start) · [Plugins](#plugins) · [Existing sites](#add-jetpack-to-an-existing-site) · [Get help](#get-help)
 
-## Develop
+## Quick start
+
+The Cloudflare blog starter runs locally with D1, R2, and Worker Loader bindings. Use Node.js 22.23.4 or later and the pnpm version pinned in [package.json](package.json).
 
 ```sh
-pnpm install
-pnpm run ci
-```
-
-`pnpm run ci` validates manifests and registry bundles, runs typechecking and Workerd tests, builds the workspace, and smoke-tests a freshly generated starter.
-
-**EmDash version matrix** (like [dashcommerce](https://github.com/emdashCommerce/dashcommerce)):
-
-```sh
-pnpm run test:matrix
-```
-
-GitHub workflows exist but are **off until** you set repo variable `ENABLE_GITHUB_CI=true` or run them manually — see [.github/README.md](.github/README.md).
-
-Individual steps:
-
-```sh
-pnpm run validate
-pnpm run typecheck
-pnpm run test
-pnpm run validate:bundles
-pnpm run build
-pnpm run test:starter
-```
-
-Plugin packages use `emdash-plugin validate` and `emdash-plugin build`. Tests run per plugin package in workerd via `@emdash-cms/plugin-test`.
-
-Sandboxed plugin sources import shared code via **relative paths** (`../../shared/src/...`) so `emdash-plugin build` bundles Zod and helpers into `plugin.mjs` (workspace package names are not bundled automatically).
-
-Run the [Cloudflare blog starter](packages/starter/README.md) from the workspace:
-
-```sh
+git clone https://github.com/emdashJetpack/emdashjetpack.git
+cd emdashjetpack
+pnpm install --frozen-lockfile
 pnpm run build
 pnpm --filter @emdashjetpack/starter dev
 ```
 
-## Portable starter
+1. Complete first-time setup in [EmDash admin](http://localhost:4321/_emdash/admin).
+2. Open the [Jetpack demo](http://localhost:4321/jetpack) to try lead capture and newsletter signup.
+3. Follow the confirmation link printed in the local server log. Visiting the link opens a confirmation page, where you can confirm the subscription.
 
-After building the workspace, generate an independent site or an archive you can share:
+The starter includes Core, CRM, Newsletter, Memberships, AI, and Social. Configure the relevant services to use Memberships, AI, and Social. Add Link Monitor if you need it. [Starter setup and deployment](packages/starter/README.md)
+
+## Plugins
+
+| Plugin                                              | What it does                                                                                                |
+| --------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| [Core](packages/core)                               | Records daily pageview counts without cookies and recommends related posts.                                 |
+| [CRM](packages/crm)                                 | Captures form submissions as contacts and records follow-up context.                                        |
+| [Newsletter](packages/newsletter)                   | Manages double opt-in subscriptions and queues optional publish digests through your site's email provider. |
+| [Link Monitor](packages/link-monitor)               | Finds outbound links in published content, checks them on a schedule, and shows which entries need fixing.  |
+| [Scoped Link Monitor](packages/link-monitor-scoped) | Runs the same checks for hosts listed in the plugin manifest.                                               |
+| [Memberships](packages/memberships/README.md)       | Validates DashCommerce subscription access for member-only content.                                         |
+| [AI](packages/ai)                                   | Creates translation drafts with a configured model provider for editorial review.                           |
+| [Social](packages/social)                           | Queues delivery to configured social destinations when content is published.                                |
+
+The [Astro companion](packages/astro) supplies site-facing components and integrations for analytics, forms, related posts, and membership access.
+
+## Add Jetpack to an existing site
+
+Enable an EmDash sandbox runner. Install a plugin from the EmDash registry when its release is listed, or build from this repository and register its descriptor under `sandboxed` in your Astro configuration. Use one installation method per plugin slug. [EmDash plugin installation](https://docs.emdashcms.com/plugins/installing/)
+
+Use the starter as a working example for sandbox registration, Astro components, and newsletter and membership pages. Configure an EmDash email provider for production newsletters. Deploying the Cloudflare sandbox requires a Workers paid plan and the Worker Loader binding. [Starter configuration](packages/starter/astro.config.mjs) · [EmDash email setup](https://docs.emdashcms.com/guides/email/) · [Sandbox setup](https://docs.emdashcms.com/deployment/plugin-sandbox/)
+
+Review the permissions and hosts declared in each plugin manifest before installing it. For link checking, choose the scoped variant when checks can be limited to known hosts.
+
+## Create a standalone starter
+
+After building the workspace, generate a site with the built Jetpack plugins bundled in `vendor/`. Choose an empty directory outside the monorepo.
 
 ```sh
 node packages/create/dist/index.js --portable ../my-jetpack-site
-pnpm run starter:pack
+cd ../my-jetpack-site
+pnpm install
+pnpm dev
 ```
 
-The archive at `dist/emdashjetpack-starter.tar.gz` contains the Astro companion and the built Core, CRM, and Newsletter packages. Extract it and run `pnpm install --frozen-lockfile` and `pnpm dev` from the site. See the [starter guide](packages/starter/README.md) for the linked and portable setup options.
+For a shareable archive with a lockfile, run `pnpm run starter:pack` from the monorepo. It creates `dist/emdashjetpack-starter.tar.gz`. [Portable starter guide](packages/starter/README.md#portable-copy)
 
-## Release
+## Contribute
 
-Check pending changesets with `pnpm exec changeset status`. Use `pnpm run version-packages` to apply version and changelog updates, then run CI and preview package release notes with `pnpm run release:notes`.
+Build the workspace using the quick-start commands, then run the local verification gate.
 
-The [release guide](.changeset/README.md) covers GitHub releases, manual EmDash registry publishing, and independent listing verification.
+```sh
+pnpm run ci
+pnpm run test:matrix
+```
+
+CI validates manifests and registry bundles, checks types, runs Workerd tests, builds the packages, and exercises analytics, lead capture, and newsletter confirmation through the starter's HTTP routes. The compatibility matrix targets EmDash 1.6 and 1.7. The starter runs on 1.7. [Pinned compatibility profiles](compatibility/emdash-versions.json) · [GitHub automation](.github/AUTOMATION.md)
+
+Include a Changeset when a contribution changes a publishable plugin. GitHub release notes and EmDash registry publication are separate steps. [Versioning and release guide](.changeset/README.md)
+
+## Get help
+
+Use the GitHub issue chooser for bug reports, feature proposals, integration requests, and setup questions. [Open the issue chooser](https://github.com/emdashJetpack/emdashjetpack/issues/new/choose)
+
+Send suspected vulnerabilities through GitHub's private reporting form. [Report a vulnerability privately](https://github.com/emdashJetpack/emdashjetpack/security/advisories/new)
+
+## License
+
+[MIT](LICENSE)

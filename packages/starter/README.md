@@ -1,12 +1,12 @@
 # EmDash Jetpack starter
 
-This site is the official [EmDash](https://emdashcms.com) **blog** template for **Cloudflare** (`pnpm create emdash@latest` → blog → Cloudflare), extended with sandboxed Jetpack Core, CRM, and Newsletter plugins.
+This starter extends the EmDash Cloudflare blog template with six sandboxed Jetpack plugins. It includes Core, CRM, Newsletter, Memberships, AI, and Social.
 
 Stack: Astro 7, D1 + R2, `@emdash-cms/cloudflare`, and `worker_loaders` for plugin isolates (requires a [Workers paid plan](https://developers.cloudflare.com/workers/platform/pricing/) for deployed sandboxes).
 
 ## Run in the monorepo
 
-Use Node.js 22.23.4 or later and pnpm 12.
+Use Node.js 22.23.4 or later and the pnpm version pinned in the root `package.json`.
 
 ```sh
 pnpm install
@@ -59,7 +59,7 @@ node packages/create/dist/index.js --portable ../my-jetpack-site
 pnpm run starter:pack
 ```
 
-Either copy the generated directory or extract `dist/emdashjetpack-starter.tar.gz` on the destination machine. Run `pnpm install` and `pnpm dev` there. The archive includes a lockfile for `pnpm install --frozen-lockfile`. Dependencies outside Jetpack still resolve through pnpm. The portable starter includes the Astro companion and registers the vendored plugin descriptors under `sandboxed`.
+Either copy the generated directory or extract `dist/emdashjetpack-starter.tar.gz` on the destination machine. Run `pnpm install` and `pnpm dev` there. The archive includes a lockfile for `pnpm install --frozen-lockfile`. Dependencies outside Jetpack still resolve through pnpm. The portable starter includes the Astro companion and registers the six bundled plugins under `sandboxed`.
 
 For a registry-managed site, install the desired plugins from EmDash admin and use the Astro companion for the site-facing components and newsletter links. Use one installation method per plugin slug.
 
