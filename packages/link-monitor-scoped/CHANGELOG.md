@@ -1,5 +1,11 @@
 # @emdashjetpack/link-monitor-scoped
 
+## 0.5.1
+
+### Patch Changes
+
+- Show the EmDash Jetpack brand icon in plugin registry listings.
+
 ## 0.5.0
 
 ### Minor Changes

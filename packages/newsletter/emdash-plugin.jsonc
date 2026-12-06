@@ -8,6 +8,11 @@
   "author": { "name": "Alexander Asomba" },
   "security": { "email": "alex@theworkflow.dev" },
   "repo": "https://github.com/emdashJetpack/emdashjetpack",
+  "release": {
+    "artifacts": {
+      "icon": { "file": "./assets/jetpack-icon.png" },
+    },
+  },
 
   "name": "EmDash Jetpack Newsletter",
   "description": "Double opt-in subscriber lists with host email delivery (no third-party ESP in the trust contract).",

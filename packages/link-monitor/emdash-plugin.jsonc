@@ -8,6 +8,11 @@
   "author": { "name": "Alexander Asomba" },
   "security": { "email": "alex@theworkflow.dev" },
   "repo": "https://github.com/emdashJetpack/emdashjetpack",
+  "release": {
+    "artifacts": {
+      "icon": { "file": "./assets/jetpack-icon.png" },
+    },
+  },
 
   "name": "EmDash Jetpack Link Monitor",
   "description": "Check links in published content and show editors what to fix. Uses unrestricted outbound network access.",
