@@ -7,9 +7,12 @@
 		"build": "pnpm --filter @emdashjetpack/shared build && pnpm -r --filter \"./packages/*\" --filter \"!@emdashjetpack/shared\" build",
 		"typecheck": "pnpm -r typecheck",
 		"validate": "pnpm -r --filter \"./packages/*\" --filter \"!@emdashjetpack/shared\" --filter \"!@emdashjetpack/astro\" --filter \"!create-emdashjetpack\" --filter \"!@emdashjetpack/starter\" validate",
-		"test": "pnpm --filter emdashjetpack test && pnpm --filter @emdashjetpack/crm test && pnpm --filter @emdashjetpack/link-monitor test"
+		"test": "pnpm --filter emdashjetpack test && pnpm --filter @emdashjetpack/crm test && pnpm --filter @emdashjetpack/link-monitor test && pnpm --filter @emdashjetpack/link-monitor-scoped test && pnpm --filter @emdashjetpack/newsletter test",
+		"changeset": "changeset",
+		"version-packages": "changeset version && pnpm install --lockfile-only"
 	},
 	"devDependencies": {
+		"@changesets/cli": "^2.31.1",
 		"@emdash-cms/plugin-cli": "0.13.8",
 		"@emdash-cms/plugin-test": "^0.2.14",
 		"@types/node": "^22.10.0",

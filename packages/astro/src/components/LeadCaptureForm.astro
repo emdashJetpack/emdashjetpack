@@ -1,4 +1,6 @@
 ---
+import { JETPACK_CRM_PLUGIN_ID, pluginPublicBasePath } from "../index.ts";
+
 interface Props {
 	pluginBasePath?: string;
 	source?: string;
@@ -8,7 +10,7 @@ interface Props {
 }
 
 const {
-	pluginBasePath = "/_emdash/plugins/emdashjetpack-crm",
+	pluginBasePath = pluginPublicBasePath(JETPACK_CRM_PLUGIN_ID),
 	source = "website",
 	tags = [],
 	submitLabel = "Subscribe",

@@ -48,4 +48,58 @@ describe("link catalog", () => {
 			urls: ["https://example.com/docs", "https://other.test/x"],
 		});
 	});
+
+	it("checks pending links on cron and exposes report", async () => {
+		host = await createPluginRuntimeTestHost();
+		await host.actions.plugin.activate();
+		await host.fixtures.collection({
+			slug: "posts",
+			label: "Posts",
+			fields: [
+				{ slug: "title", label: "Title", type: "string", required: true },
+				{ slug: "body", label: "Body", type: "text" },
+			],
+		});
+
+		await host.http.respond(
+			"https://example.com/docs",
+			new Response(null, { status: 200 }),
+		);
+		await host.http.respond("https://other.test/x", new Response(null, { status: 404 }));
+
+		const created = await host.actions.content.create("posts", {
+			data: {
+				title: "Cron check",
+				body: "See https://example.com/docs and https://other.test/x",
+			},
+		});
+		if (!created.success) throw new Error(created.error.message);
+		const entryId = created.data.item.id;
+		const published = await host.actions.content.publish("posts", entryId);
+		if (!published.success) throw new Error(published.error.message);
+		await host.waitForDeferredTasks();
+
+		const tasks = await host.inspect.scheduledTasks();
+		expect(tasks.some((task) => task.name === "check-links")).toBe(true);
+
+		await host.transport.invokeHook("cron", {
+			name: "check-links",
+			scheduledAt: new Date().toISOString(),
+		});
+		await host.waitForDeferredTasks();
+
+		const report = await host.transport.invokeRoute(
+			"report",
+			{ collection: "posts", id: entryId },
+			{ method: "GET" },
+		);
+		const links = (report as { links: Array<{ url: string; ok: boolean; statusCode: number }> })
+			.links;
+		expect(links).toHaveLength(2);
+		const byUrl = Object.fromEntries(links.map((link) => [link.url, link]));
+		expect(byUrl["https://example.com/docs"]?.ok).toBe(true);
+		expect(byUrl["https://example.com/docs"]?.statusCode).toBe(200);
+		expect(byUrl["https://other.test/x"]?.ok).toBe(false);
+		expect(byUrl["https://other.test/x"]?.statusCode).toBe(404);
+	});
 });

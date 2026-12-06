@@ -15,7 +15,7 @@ const MODULE_IDS = [
 const MODULE_LABELS: Record<CoreModuleId, string> = {
 	analytics: "Privacy-first analytics",
 	"related-posts": "Related posts",
-	"link-monitor": "Broken link monitor (install a network add-on to use)",
+	"link-monitor": "Broken link monitor (separate link-monitor plugin)",
 	"editorial-polish": "Editorial polish",
 };
 

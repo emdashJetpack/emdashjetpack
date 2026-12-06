@@ -73,6 +73,40 @@ export const CrmContactRecordSchema = z.object({
 });
 export type CrmContactRecord = z.infer<typeof CrmContactRecordSchema>;
 
+export const NewsletterSubscribeSchema = z.object({
+	email: z.string().email().max(254),
+	listId: z.string().max(64).default("default"),
+	website_url: z.string().max(0).optional(),
+});
+export type NewsletterSubscribe = z.infer<typeof NewsletterSubscribeSchema>;
+
+export const SubscriberStatusSchema = z.enum(["pending", "confirmed", "unsubscribed"]);
+export type SubscriberStatus = z.infer<typeof SubscriberStatusSchema>;
+
+export const SubscriberRecordSchema = z.object({
+	email: z.string().email(),
+	listId: z.string(),
+	status: SubscriberStatusSchema,
+	confirmToken: z.string().optional(),
+	unsubscribeToken: z.string(),
+	createdAt: z.string(),
+	updatedAt: z.string(),
+	confirmedAt: z.string().optional(),
+});
+export type SubscriberRecord = z.infer<typeof SubscriberRecordSchema>;
+
+export const NewsletterConfigSchema = z.object({
+	digest: z
+		.object({
+			enabled: z.boolean().default(false),
+			collections: z.array(z.string()).default(["posts"]),
+			listId: z.string().max(64).default("default"),
+			maxRecipients: z.number().int().min(1).max(100).default(50),
+		})
+		.default({}),
+});
+export type NewsletterConfig = z.infer<typeof NewsletterConfigSchema>;
+
 export const RelatedIndexEntrySchema = z.object({
 	collection: z.string(),
 	id: z.string(),

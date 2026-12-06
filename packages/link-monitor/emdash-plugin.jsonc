@@ -10,9 +10,9 @@
 	"repo": "https://github.com/emdashJetpack/emdashjetpack",
 
 	"name": "EmDash Jetpack Link Monitor",
-	"description": "Catalog outbound links from published content. HTTP health checks require a future release with declared network hosts.",
+	"description": "Catalog outbound links from published content and run scheduled HTTP health checks (declares unrestricted outbound network access).",
 
-	"capabilities": ["content:read"],
+	"capabilities": ["content:read", "network:request:unrestricted"],
 	"allowedHosts": [],
 	"storage": {}
 }

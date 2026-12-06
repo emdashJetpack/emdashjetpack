@@ -1,0 +1,27 @@
+---
+import JetpackAnalytics from "@emdashjetpack/astro/components/JetpackAnalytics.astro";
+import LeadCaptureForm from "@emdashjetpack/astro/components/LeadCaptureForm.astro";
+import NewsletterForm from "@emdashjetpack/astro/components/NewsletterForm.astro";
+---
+
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<title>Jetpack demo</title>
+	</head>
+	<body>
+		<main>
+			<h1>EmDash Jetpack</h1>
+			<p>Analytics runs on every page load; forms post to sandboxed plugin routes.</p>
+			<section>
+				<h2>CRM lead</h2>
+				<LeadCaptureForm source="demo-page" tags={["demo"]} />
+			</section>
+			<section>
+				<h2>Newsletter</h2>
+				<NewsletterForm listId="default" />
+			</section>
+		</main>
+		<JetpackAnalytics />
+	</body>
+</html>

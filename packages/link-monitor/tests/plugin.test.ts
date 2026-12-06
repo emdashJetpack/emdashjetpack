@@ -13,6 +13,11 @@ describe("health route", () => {
 	it("returns ok", async () => {
 		host = await createPluginTestHost();
 		const result = await host.invokeRoute("health");
-		expect(result).toEqual({ ok: true, pluginId: "emdashjetpack-link-monitor" });
+		expect(result).toMatchObject({
+			ok: true,
+			pluginId: "emdashjetpack-link-monitor",
+			network: true,
+			networkPolicy: "unrestricted",
+		});
 	});
 });
