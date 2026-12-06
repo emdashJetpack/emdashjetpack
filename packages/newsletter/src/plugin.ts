@@ -53,8 +53,11 @@ const plugin: SandboxedPlugin = {
 
         for (let attempt = 0; attempt < 4; attempt++) {
           const current = await collection.getVersioned(id);
-          const prior = current?.value;
-          if (prior && SubscriberRecordSchema.safeParse(prior).data?.status === "confirmed") {
+          const prior = current && SubscriberRecordSchema.parse(current.value);
+          if (prior && prior.listId !== parsed.data.listId) {
+            return { ok: false, error: "list_mismatch" };
+          }
+          if (prior?.status === "confirmed") {
             return { ok: true, status: "confirmed" };
           }
 
@@ -67,6 +70,7 @@ const plugin: SandboxedPlugin = {
               createdAt: now,
             }),
             status: "pending",
+            ...(prior?.status === "unsubscribed" && { unsubscribeToken: generateRandomToken() }),
             confirmToken,
             updatedAt: now,
           });

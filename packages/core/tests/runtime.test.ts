@@ -1,7 +1,8 @@
-import { afterEach, describe, expect, it } from "vite-plus/test";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { createPluginRuntimeTestHost, type PluginRuntimeTestHost } from "@emdash-cms/plugin-test";
 
+import { fetchJetpackRelatedPosts } from "../../astro/src/related-posts.ts";
 import { sha256Hex, STORAGE_KEYS } from "../../shared/src/index.ts";
 
 let host: PluginRuntimeTestHost | undefined;
@@ -82,12 +83,21 @@ describe("runtime integration", () => {
 
     const url = `https://plugin.test/_emdash/api/plugins/emdashjetpack/related?id=${postA}`;
     const related = await host.actions.routes.request("related", { method: "GET", url });
-    expect(await related.json()).toMatchObject({
+    expect(await related.clone().json()).toMatchObject({
       success: true,
       data: {
         items: [{ id: postB, score: 1, url: await host.inspect.content.publicUrl("posts", postB) }],
       },
     });
+
+    const fetchRelated = vi.spyOn(globalThis, "fetch").mockResolvedValue(related);
+    try {
+      expect(await fetchJetpackRelatedPosts("https://plugin.test", postA)).toMatchObject([
+        { id: postB, title: "Post B", score: 1 },
+      ]);
+    } finally {
+      fetchRelated.mockRestore();
+    }
 
     const unpublished = await host.actions.content.unpublish("posts", postB);
     expect(unpublished.success).toBe(true);
@@ -116,6 +126,23 @@ describe("runtime integration", () => {
     }
     const key = STORAGE_KEYS.analyticsDailyRollup(date, await sha256Hex(path));
     expect(await runtime.inspect.kv.get(key)).toMatchObject({ path, views: 6 });
+  });
+
+  it("prunes old analytics rollups and stores only the pathname", async () => {
+    host = await createPluginRuntimeTestHost();
+    await host.actions.plugin.activate();
+    const old = STORAGE_KEYS.analyticsDailyRollup("2000-01-01", "old");
+    await host.fixtures.plugin.kv(old, { path: "/old", views: 5, date: "2000-01-01" });
+    const response = await host.actions.routes.request("beacon", {
+      headers: { Origin: "https://plugin.test" },
+      body: { path: "/article?utm_source=example#heading" },
+    });
+    expect(await response.json()).toEqual({ success: true, data: { accepted: true } });
+    const date = new Date().toISOString().slice(0, 10);
+    const current = STORAGE_KEYS.analyticsDailyRollup(date, await sha256Hex("/article"));
+    await host.transport.invokeHook("cron", { name: "prune-analytics" });
+    expect(await host.inspect.kv.get(old)).toBeNull();
+    expect(await host.inspect.kv.get(current)).toMatchObject({ path: "/article", views: 1 });
   });
 
   it("renders the Jetpack admin settings page", async () => {

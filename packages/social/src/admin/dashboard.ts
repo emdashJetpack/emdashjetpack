@@ -1,71 +1,83 @@
 import { blocks, elements, type BlockInteraction } from "@emdash-cms/blocks/server";
 import { SocialConfigSchema, type SocialConfig } from "../../../shared/src/index.ts";
-import { pluginRoute } from "emdash/plugin";
+import { pluginRoute, type PluginContext } from "emdash/plugin";
 
 import { loadSocialConfig, saveSocialConfig } from "../modules/config.js";
+import { deliveries } from "../modules/queue.js";
 
-function dashboardResponse(config: SocialConfig) {
-  const enabledNetworks = (
-    Object.entries(config.networks) as Array<[keyof SocialConfig["networks"], boolean]>
-  )
-    .filter(([, on]) => on)
-    .map(([id]) => id);
+async function dashboardResponse(ctx: PluginContext, config: SocialConfig) {
+  const { items } = await deliveries(ctx).query({ orderBy: { createdAt: "desc" }, limit: 10 });
 
   return {
     blocks: [
       blocks.header("Social syndication"),
-      blocks.context(
-        config.enabled
-          ? `On publish, queues posts for: ${enabledNetworks.join(", ") || "(none selected)"}. Delivery to each network API is not implemented yet.`
-          : "Syndication is off until enabled below.",
-      ),
       blocks.form({
         blockId: "social-settings",
         fields: [
-          elements.toggle("enabled", "Queue syndication on publish", {
-            initialValue: config.enabled ?? false,
-          }),
-          elements.toggle("networks:bluesky", "Bluesky", {
-            initialValue: config.networks.bluesky ?? false,
-          }),
-          elements.toggle("networks:mastodon", "Mastodon", {
-            initialValue: config.networks.mastodon ?? false,
-          }),
-          elements.toggle("networks:linkedin", "LinkedIn", {
-            initialValue: config.networks.linkedin ?? false,
-          }),
-          elements.toggle("networks:x", "X", { initialValue: config.networks.x ?? false }),
+          elements.toggle("enabled", "Deliver on publish", { initialValue: config.enabled }),
+          elements.textInput(
+            "destinations",
+            "Webhook destinations, one name and HTTPS URL per line",
+            {
+              multiline: true,
+              placeholder: "news https://example.com/webhooks/publish",
+              initialValue: config.destinations.map(({ name, url }) => `${name} ${url}`).join("\n"),
+            },
+          ),
         ],
         submit: { label: "Save social settings", actionId: "save-social" },
       }),
+      blocks.header("Recent deliveries"),
+      ...(items.length === 0 ? [blocks.context("No deliveries yet.")] : []),
+      ...items.map(({ data: item }) =>
+        blocks.context(
+          `${item.destination} · ${item.title.slice(0, 120)} · ${item.status} · ${item.attempts} attempt(s)${item.lastHttpStatus ? ` · HTTP ${item.lastHttpStatus}` : ""}`,
+        ),
+      ),
     ],
   };
 }
 
 export const adminRoute = pluginRoute({
   methods: ["POST"],
-  request: { body: "json" },
-  handler: async (routeCtx, ctx) => {
-    const input = routeCtx.input as BlockInteraction;
-
-    if (input.type === "form_submit" && input.action_id === "save-social") {
-      const current = await loadSocialConfig(ctx);
-      const readToggle = (key: string, fallback: boolean) =>
-        key in input.values ? Boolean(input.values[key]) : fallback;
-      const next = SocialConfigSchema.parse({
-        ...current,
-        enabled: readToggle("enabled", current.enabled),
-        networks: {
-          bluesky: readToggle("networks:bluesky", current.networks.bluesky ?? false),
-          mastodon: readToggle("networks:mastodon", current.networks.mastodon ?? false),
-          linkedin: readToggle("networks:linkedin", current.networks.linkedin ?? false),
-          x: readToggle("networks:x", current.networks.x ?? false),
-        },
-      });
-      await saveSocialConfig(ctx, next);
-      return dashboardResponse(next);
+  request: { body: "json", maxBytes: 16384 },
+  handler: async ({ input }, ctx) => {
+    const action = input as BlockInteraction;
+    const current = await loadSocialConfig(ctx);
+    if (action?.type !== "form_submit" || action.action_id !== "save-social") {
+      return dashboardResponse(ctx, current);
     }
 
-    return dashboardResponse(await loadSocialConfig(ctx));
+    const raw = action.values.destinations;
+    const destinations =
+      typeof raw === "string"
+        ? raw
+            .split(/\r?\n/)
+            .map((line) => line.trim())
+            .filter(Boolean)
+            .map((line) => {
+              const [name, url, extra] = line.split(/\s+/);
+              return { name, url: extra === undefined ? url : undefined };
+            })
+        : current.destinations;
+    const parsed = SocialConfigSchema.safeParse({
+      ...current,
+      enabled: "enabled" in action.values ? Boolean(action.values.enabled) : current.enabled,
+      destinations,
+    });
+    if (!parsed.success) {
+      return {
+        ...(await dashboardResponse(ctx, current)),
+        toast: {
+          type: "error" as const,
+          message: "Enter up to five unique names and valid HTTPS URLs.",
+        },
+      };
+    }
+    await saveSocialConfig(ctx, parsed.data);
+    return {
+      ...(await dashboardResponse(ctx, parsed.data)),
+      toast: { type: "success" as const, message: "Social settings saved." },
+    };
   },
 });

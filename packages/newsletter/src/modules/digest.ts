@@ -35,6 +35,11 @@ function jobs(ctx: PluginContext): StorageCollection<DigestJob> {
   return ctx.storage.digest_jobs as StorageCollection<DigestJob>;
 }
 
+export async function recentDigestJobs(ctx: PluginContext) {
+  const { items } = await jobs(ctx).query({ orderBy: { createdAt: "desc" }, limit: 10 });
+  return items.map(({ data }) => data);
+}
+
 export async function schedulePublishDigests(ctx: PluginContext): Promise<void> {
   await ctx.cron?.schedule(DIGEST_TASK, { schedule: "* * * * *" });
 }

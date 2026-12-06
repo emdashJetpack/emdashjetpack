@@ -2,6 +2,8 @@ import { afterEach, describe, expect, it } from "vite-plus/test";
 
 import { createPluginRuntimeTestHost, type PluginRuntimeTestHost } from "@emdash-cms/plugin-test";
 
+import { STORAGE_KEYS } from "../../shared/src/index.ts";
+
 let host: PluginRuntimeTestHost | undefined;
 
 afterEach(async () => {
@@ -83,4 +85,49 @@ describe("DashCommerce verification", () => {
       data: { ok: true, active: true, subscriptionId: "sub_456", status: "active" },
     });
   });
+});
+
+it("fails closed for inactive, expired, and malformed sessions or an unavailable provider", async () => {
+  const runtime = await createPluginRuntimeTestHost();
+  host = runtime;
+  await runtime.actions.plugin.activate();
+  const token = "fixture-subscription-token";
+  const stateUrl = `https://plugin.test/_emdash/api/plugins/dashcommerce/subscriptions/state?token=${token}`;
+  const check = async (sessionToken: string) => {
+    const response = await runtime.actions.routes.request("session-check", {
+      method: "GET",
+      url: `https://plugin.test/_emdash/api/plugins/emdashjetpack-memberships/session-check?sessionToken=${sessionToken}`,
+    });
+    return response.json();
+  };
+  for (const [key, status, expiresAt, outcome] of [
+    ["cancelled", "cancelled", "2099-01-01T00:00:00.000Z", { active: false, reason: "inactive" }],
+    ["expired", "active", "2000-01-01T00:00:00.000Z", { active: false, reason: "expired" }],
+    ["malformed", "active", "invalid", { ok: false, error: "invalid_session" }],
+  ] as const) {
+    await runtime.fixtures.plugin.kv(STORAGE_KEYS.membershipSession(key), {
+      subscriptionId: "test",
+      status,
+      expiresAt,
+    });
+    await expect(check(key)).resolves.toMatchObject({ data: outcome });
+  }
+  expect(await runtime.inspect.kv.get(STORAGE_KEYS.membershipSession("expired"))).toBeNull();
+
+  const exchange = async () => {
+    const response = await runtime.actions.routes.request("session", {
+      method: "POST",
+      body: { token },
+    });
+    return response.json();
+  };
+  await runtime.http.respond(stateUrl, Response.json({ id: "fixture", status: "cancelled" }));
+  await expect(exchange()).resolves.toMatchObject({
+    data: { ok: false, error: "subscription_inactive" },
+  });
+  await runtime.http.respond(stateUrl, new Response(null, { status: 503 }));
+  await expect(exchange()).resolves.toMatchObject({
+    data: { ok: false, error: "dashcommerce_state_failed" },
+  });
+  expect(await runtime.inspect.kv.list()).toHaveLength(2);
 });

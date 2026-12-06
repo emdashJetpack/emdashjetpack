@@ -10,11 +10,11 @@
   "repo": "https://github.com/emdashJetpack/emdashjetpack",
 
   "name": "EmDash Jetpack Social",
-  "description": "Queue and syndicate published posts to Bluesky, Mastodon, LinkedIn, and X with UTM tagging.",
+  "description": "Deliver published posts to configured HTTPS webhooks with UTM tagging and delivery tracking.",
 
   "capabilities": ["content:read", "network:request:unrestricted"],
   "allowedHosts": [],
-  "storage": {},
+  "storage": { "deliveries": { "indexes": ["status", "dueAt", "createdAt"] } },
 
   "admin": {
     "pages": [

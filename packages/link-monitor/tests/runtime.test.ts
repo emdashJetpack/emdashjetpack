@@ -193,3 +193,88 @@ describe("link catalog", () => {
     expect(byUrl["https://other.test/x"]?.statusCode).toBe(404);
   });
 });
+
+it("paginates indexed issues and refreshes a published URL across scheduled ticks", async () => {
+  const runtime = await createPluginRuntimeTestHost();
+  host = runtime;
+  await runtime.actions.plugin.activate();
+  await runtime.fixtures.collection({
+    slug: "posts",
+    label: "Posts",
+    fields: [
+      { slug: "title", label: "Title", type: "string", required: true },
+      { slug: "body", label: "Body", type: "text" },
+    ],
+  });
+  const urls = Array.from({ length: 11 }, (_, offset) => `https://example.com/${10 + offset}`);
+  const publish = async (slug: string, body: string) => {
+    const created = await runtime.actions.content.create("posts", {
+      slug,
+      data: { title: slug, body },
+    });
+    if (!created.success) throw new Error(created.error.message);
+    const { id } = created.data.item;
+    const published = await runtime.actions.content.publish("posts", id);
+    if (!published.success) throw new Error(published.error.message);
+    return id;
+  };
+  const entryId = await publish("all-links", urls.join(" "));
+  const sharedUrl = urls[0]!;
+  const sharedId = await publish("shared-link", sharedUrl);
+  await runtime.waitForDeferredTasks();
+
+  const first = await runtime.admin.loadPage("/link-monitor");
+  expect(first.blocks.filter(({ type }) => type === "section")).toHaveLength(10);
+  expect(JSON.stringify(first.blocks)).toContain(`${sharedUrl} · 2 published entries`);
+  const after = first.blocks
+    .flatMap((block) => (block.type === "actions" ? block.elements : []))
+    .find((element) => element.type === "button" && element.label === "Next");
+  expect(after?.type).toBe("button");
+  if (after?.type !== "button") throw new Error("Next page button missing");
+  const next = await runtime.admin.act("/link-monitor", "report", { value: after.value });
+  expect(next.blocks.filter(({ type }) => type === "section")).toHaveLength(1);
+  expect(JSON.stringify(next.blocks)).toContain(urls.at(-1));
+
+  const read = async (route: "report" | "catalog", id: string) => {
+    const response = await runtime.actions.routes.request(route, {
+      method: "GET",
+      url: `https://plugin.test/_emdash/api/plugins/emdashjetpack-link-monitor/${route}?collection=posts&id=${id}`,
+    });
+    expect(response.status).toBe(200);
+    return response.json();
+  };
+  const clock = Date.now();
+  for (const [index, status] of [200, 404, 200].entries()) {
+    for (const url of urls) {
+      await runtime.http.respond(
+        url,
+        new Response(null, { status: url === sharedUrl ? status : 404 }),
+      );
+    }
+    for (let batch = 0; batch < 2; batch++) {
+      await runtime.transport.invokeHook("cron", {
+        name: "check-links",
+        scheduledAt: new Date(clock + (25 * index + batch) * 60 * 60_000).toISOString(),
+      });
+    }
+    expect(await read("report", sharedId)).toMatchObject({
+      success: true,
+      data: { links: [{ url: sharedUrl, statusCode: status }] },
+    });
+  }
+
+  for (const id of [entryId, sharedId]) {
+    const unpublished = await runtime.actions.content.unpublish("posts", id);
+    expect(unpublished.success).toBe(true);
+    await runtime.waitForDeferredTasks();
+    expect(await read("report", id)).toEqual({ success: true, data: { links: [] } });
+    expect(await read("catalog", id)).toEqual({ success: true, data: { urls: [] } });
+  }
+  expect(await read("report", "missing")).toEqual({ success: true, data: { links: [] } });
+  const before = runtime.http.requests().length;
+  await runtime.transport.invokeHook("cron", {
+    name: "check-links",
+    scheduledAt: new Date(clock + 100 * 60 * 60_000).toISOString(),
+  });
+  expect(runtime.http.requests()).toHaveLength(before);
+});

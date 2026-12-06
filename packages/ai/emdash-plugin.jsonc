@@ -12,13 +12,7 @@
   "name": "EmDash Jetpack AI",
   "description": "Editorial copilot and translation workflows (OpenAI, Anthropic, Cloudflare Workers AI, Cloudflare AI Gateway, Google Gemini).",
 
-  "capabilities": [
-    "content:read",
-    "content:write",
-    "media:read",
-    "media:metadata:write",
-    "network:request",
-  ],
+  "capabilities": ["content:read", "content:write", "network:request"],
   "allowedHosts": [
     "api.openai.com",
     "api.anthropic.com",
@@ -26,10 +20,6 @@
     "gateway.ai.cloudflare.com",
     "generativelanguage.googleapis.com",
   ],
-  "storage": {
-    "translation_jobs": { "indexes": ["status", "createdAt", "collection", "entryId"] },
-  },
-
   "admin": {
     "settingsSchema": {
       "openaiApiKey": {

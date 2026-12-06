@@ -16,6 +16,7 @@
     "./sandbox": "./dist/plugin.mjs"
   },
   "scripts": {
+    "provision-hosts": "node scripts/provision-hosts.mjs",
     "validate": "emdash-plugin validate",
     "build": "emdash-plugin build",
     "typecheck": "tsc --noEmit",

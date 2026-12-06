@@ -1,52 +1,45 @@
-import { STORAGE_KEYS } from "../../../shared/src/index.ts";
+import type { StorageCollection } from "emdash";
 import type { PluginContext } from "emdash/plugin";
-import type { SocialConfig } from "../../../shared/src/index.ts";
+import { sha256Hex, type SocialConfig } from "../../../shared/src/index.ts";
 
-export interface SocialQueueItem {
-  id: string;
+export interface SocialDelivery {
   collection: string;
   entryId: string;
-  slug: string | null;
   title: string;
-  url: string | null;
+  destination: string;
+  endpointHash: string;
   createdAt: string;
-  status: "queued" | "sent" | "failed";
-  networks: string[];
+  dueAt: number;
+  attempts: number;
+  status: "pending" | "sending" | "delivered" | "failed" | "uncertain";
+  lastHttpStatus?: number;
+}
+
+export function deliveries(ctx: PluginContext): StorageCollection<SocialDelivery> {
+  return ctx.storage.deliveries as StorageCollection<SocialDelivery>;
 }
 
 export async function enqueuePublishSyndication(
   ctx: PluginContext,
   config: SocialConfig,
-  event: { collection: string; id: string; slug?: string | null; title?: string | null },
+  event: { collection: string; id: string; publication: unknown; title: string },
 ): Promise<void> {
-  if (!config.enabled) return;
-  const networks = (
-    Object.entries(config.networks) as Array<[keyof SocialConfig["networks"], boolean]>
-  )
-    .filter(([, on]) => on)
-    .map(([id]) => id);
-  if (networks.length === 0) return;
-
-  const url = ctx.content?.getPublicUrl
-    ? await ctx.content.getPublicUrl(event.collection, event.id)
-    : null;
-  const id = `${event.collection}:${event.id}`;
-  const item: SocialQueueItem = {
-    id,
-    collection: event.collection,
-    entryId: event.id,
-    slug: event.slug ?? null,
-    title: event.title ?? "Untitled",
-    url,
-    createdAt: new Date().toISOString(),
-    status: "queued",
-    networks,
-  };
-  await ctx.kv.set(STORAGE_KEYS.socialQueueItem(id), item);
-  ctx.log.info("social syndication queued", {
-    id,
-    collection: event.collection,
-    entryId: event.id,
-    networks,
-  });
+  if (!config.enabled || config.destinations.length === 0) return;
+  const createdAt = new Date().toISOString();
+  for (const destination of config.destinations) {
+    const id = await sha256Hex(
+      JSON.stringify([event.collection, event.id, event.publication, destination.name]),
+    );
+    await deliveries(ctx).compareAndSet(id, null, {
+      collection: event.collection,
+      entryId: event.id,
+      title: event.title,
+      destination: destination.name,
+      endpointHash: await sha256Hex(destination.url),
+      createdAt,
+      dueAt: 0,
+      attempts: 0,
+      status: "pending",
+    });
+  }
 }

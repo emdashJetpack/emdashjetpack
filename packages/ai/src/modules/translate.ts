@@ -18,6 +18,8 @@ export async function createTranslatedDraft(
 ): Promise<
   { ok: true; entryId: string; locale: string } | { ok: false; error: string; message?: string }
 > {
+  const { content } = ctx;
+  if (!content?.create) return { ok: false, error: "content_unavailable" };
   const resolved = await resolveProviderCredentials(ctx, config);
   if (!resolved.ok) return resolved;
   const creds = resolved.creds;
@@ -32,14 +34,10 @@ export async function createTranslatedDraft(
     translatedExcerpt = excerptResult.text;
   }
 
-  if (!ctx.content?.create) {
-    return { ok: false, error: "content_unavailable" };
-  }
-
   const write: Record<string, unknown> = { title: translatedTitle.text };
   if (translatedExcerpt !== undefined) write.excerpt = translatedExcerpt;
 
-  const created = await ctx.content.create(input.collection, write, {
+  const created = await content.create(input.collection, write, {
     locale: input.targetLocale,
     translationOf: input.entryId,
   });
@@ -171,19 +169,27 @@ async function translateText(
   if (!text.trim()) return { ok: true, text: text.trim() };
   const prompt = translationPrompt(text, targetLocale);
 
-  switch (creds.kind) {
-    case "openai":
-      return translateWithOpenAi(ctx, creds.apiKey, prompt);
-    case "anthropic":
-      return translateWithAnthropic(ctx, creds.apiKey, prompt);
-    case "google":
-      return translateWithGoogle(ctx, creds.apiKey, creds.model, prompt);
-    case "cloudflare_workers_ai":
-      return translateWithCloudflareWorkersAi(ctx, creds, prompt);
-    case "cloudflare_ai_gateway":
-      return translateWithCloudflareAiGateway(ctx, creds, prompt);
-    default:
-      return { ok: false, error: "unsupported_provider" };
+  try {
+    switch (creds.kind) {
+      case "openai":
+        return await translateWithOpenAi(ctx, creds.apiKey, prompt);
+      case "anthropic":
+        return await translateWithAnthropic(ctx, creds.apiKey, prompt);
+      case "google":
+        return await translateWithGoogle(ctx, creds.apiKey, creds.model, prompt);
+      case "cloudflare_workers_ai":
+        return await translateWithCloudflareWorkersAi(ctx, creds, prompt);
+      case "cloudflare_ai_gateway":
+        return await translateWithCloudflareAiGateway(ctx, creds, prompt);
+      default:
+        return { ok: false, error: "unsupported_provider" };
+    }
+  } catch {
+    return {
+      ok: false,
+      error: "provider_unavailable",
+      message: "The translation provider returned an unusable response.",
+    };
   }
 }
 
@@ -200,6 +206,7 @@ async function translateWithOpenAi(
   if (!ctx.http) return { ok: false, error: "http_unavailable" };
   const response = await ctx.http.fetch("https://api.openai.com/v1/chat/completions", {
     method: "POST",
+    redirect: "error",
     headers: {
       Authorization: `Bearer ${apiKey}`,
       "Content-Type": "application/json",
@@ -241,6 +248,7 @@ async function translateWithAnthropic(
   if (!ctx.http) return { ok: false, error: "http_unavailable" };
   const response = await ctx.http.fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
+    redirect: "error",
     headers: {
       "x-api-key": apiKey,
       "anthropic-version": "2023-06-01",
@@ -280,6 +288,7 @@ async function translateWithGoogle(
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
   const response = await ctx.http.fetch(url, {
     method: "POST",
+    redirect: "error",
     headers: {
       "Content-Type": "application/json",
       "x-goog-api-key": apiKey,
@@ -316,6 +325,7 @@ async function translateWithCloudflareWorkersAi(
   const url = `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(creds.accountId)}/ai/run/${modelPath}`;
   const response = await ctx.http.fetch(url, {
     method: "POST",
+    redirect: "error",
     headers: {
       Authorization: `Bearer ${creds.apiToken}`,
       "Content-Type": "application/json",
@@ -360,6 +370,7 @@ async function translateWithCloudflareAiGateway(
     const url = `${base}/workers-ai/${modelPath}`;
     const response = await ctx.http.fetch(url, {
       method: "POST",
+      redirect: "error",
       headers: gatewayHeaders(creds),
       body: JSON.stringify({
         messages: [{ role: "user", content: prompt }],
@@ -382,6 +393,7 @@ async function translateWithCloudflareAiGateway(
   const url = `${base}/google-ai-studio/v1beta/models/${modelPath}:generateContent`;
   const response = await ctx.http.fetch(url, {
     method: "POST",
+    redirect: "error",
     headers: {
       ...gatewayHeaders(creds),
       "Content-Type": "application/json",
@@ -418,6 +430,7 @@ async function gatewayOpenAiFetch(
   if (!ctx.http) return { ok: false, error: "http_unavailable" };
   const response = await ctx.http.fetch(`${base}/openai/chat/completions`, {
     method: "POST",
+    redirect: "error",
     headers: {
       ...gatewayHeaders(creds),
       "Content-Type": "application/json",

@@ -46,7 +46,7 @@ export const LeadSubmissionSchema = z.object({
   source: z.string().max(128).default("website"),
   tags: z.array(z.string().max(48)).max(10).default([]),
   notes: z.string().max(2000).optional(),
-  website_url: z.string().max(0).optional(),
+  website_url: z.string().max(512).optional(),
 });
 export type LeadSubmission = z.infer<typeof LeadSubmissionSchema>;
 
@@ -175,12 +175,23 @@ export type SocialNetworkId = z.infer<typeof SocialNetworkIdSchema>;
 
 export const SocialConfigSchema = z.object({
   enabled: z.boolean().default(false),
-  networks: z.record(SocialNetworkIdSchema, z.boolean()).default({
-    bluesky: false,
-    mastodon: false,
-    linkedin: false,
-    x: false,
-  }),
+  destinations: z
+    .array(
+      z.object({
+        name: z.string().regex(/^[a-z0-9][a-z0-9_-]{0,31}$/),
+        url: z
+          .string()
+          .max(2048)
+          .refine((input) => {
+            if (!URL.canParse(input)) return false;
+            const url = new URL(input);
+            return url.protocol === "https:" && !url.username && !url.password && !url.hash;
+          }),
+      }),
+    )
+    .max(5)
+    .refine((items) => new Set(items.map(({ name }) => name)).size === items.length)
+    .default([]),
   utmSource: z.string().max(64).default("jetpack"),
   utmMedium: z.string().max(64).default("social"),
   utmCampaign: z.string().max(64).default("syndication"),

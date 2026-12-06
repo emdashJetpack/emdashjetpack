@@ -8,6 +8,20 @@ function utcDateKey(): string {
   return new Date().toISOString().slice(0, 10);
 }
 
+export const ANALYTICS_PRUNE_TASK = "prune-analytics";
+const analyticsPrefix = "ana:rollup:";
+
+export async function pruneAnalytics(ctx: PluginContext): Promise<void> {
+  const { analytics } = await loadCoreConfig(ctx);
+  const cutoff = new Date();
+  cutoff.setUTCDate(cutoff.getUTCDate() - (analytics.retentionDays - 1));
+  const firstDate = cutoff.toISOString().slice(0, 10);
+  const expired = (await ctx.kv.list(analyticsPrefix))
+    .filter(({ key }) => key.slice(analyticsPrefix.length, analyticsPrefix.length + 10) < firstDate)
+    .slice(0, 25);
+  await Promise.all(expired.map(({ key }) => ctx.kv.delete(key)));
+}
+
 async function incrementPathViews(ctx: PluginContext, path: string): Promise<number> {
   const date = utcDateKey();
   const pathHash = await sha256Hex(path);
@@ -40,7 +54,10 @@ export const beaconRoute = pluginRoute({
       return { accepted: false, reason: "invalid_payload" };
     }
 
-    const { path } = parsed.data;
+    const [path] = parsed.data.path.split(/[?#]/, 1);
+    if (!path?.startsWith("/") || path.startsWith("//")) {
+      return { accepted: false, reason: "invalid_payload" };
+    }
     if (config.analytics.excludePaths.some((prefix) => path.startsWith(prefix))) {
       return { accepted: false, reason: "excluded_path" };
     }

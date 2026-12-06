@@ -4,14 +4,16 @@ import { NewsletterConfigSchema } from "../../../shared/src/schemas.ts";
 import { pluginRoute, type PluginContext } from "emdash/plugin";
 
 import { loadNewsletterConfig, saveNewsletterConfig } from "../modules/config.js";
+import { recentDigestJobs } from "../modules/digest.js";
 import { subscribers } from "../modules/subscription-links.js";
 
 async function dashboardResponse(ctx: PluginContext, config: NewsletterConfig) {
   const collection = subscribers(ctx);
-  const [confirmed, pending, unsubscribed] = await Promise.all([
+  const [confirmed, pending, unsubscribed, digests] = await Promise.all([
     collection.count({ status: "confirmed" }),
     collection.count({ status: "pending" }),
     collection.count({ status: "unsubscribed" }),
+    recentDigestJobs(ctx),
   ]);
   const total = confirmed + pending + unsubscribed;
 
@@ -23,6 +25,13 @@ async function dashboardResponse(ctx: PluginContext, config: NewsletterConfig) {
       ),
       blocks.context(
         `Publish digest queues emails for confirmed subscribers on the "${config.digest.listId}" list when a post is published in: ${config.digest.collections.join(", ")}.`,
+      ),
+      blocks.header("Recent digest deliveries"),
+      ...(digests.length === 0 ? [blocks.context("No digest jobs yet.")] : []),
+      ...digests.map((job) =>
+        blocks.context(
+          `${job.title.slice(0, 120)} · Pending: ${job.pending.length + Number(Boolean(job.inFlight))} · Delivered: ${job.sent} · Failed: ${job.failed} · Uncertain: ${job.uncertain} · Skipped: ${job.skipped}`,
+        ),
       ),
       blocks.form({
         blockId: "newsletter-settings",

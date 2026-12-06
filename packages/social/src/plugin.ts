@@ -22,18 +22,17 @@ const plugin: SandboxedPlugin = {
     "plugin:deactivate": async (_event, ctx) => {
       await ctx.cron?.cancel(SYNDICATE_TASK);
     },
-    cron: async ({ name }, ctx) => {
-      if (name === SYNDICATE_TASK) await deliverQueuedSyndication(ctx);
+    cron: async ({ name, scheduledAt }, ctx) => {
+      if (name === SYNDICATE_TASK) await deliverQueuedSyndication(ctx, Date.parse(scheduledAt));
     },
     "content:afterPublish": async (event, ctx) => {
       const config = await loadSocialConfig(ctx);
       const id = event.content.id;
       if (typeof id !== "string" || !id) return;
-      const slug = typeof event.content.slug === "string" ? event.content.slug : null;
       await enqueuePublishSyndication(ctx, config, {
         collection: event.collection,
         id,
-        slug,
+        publication: event.content.publishedAt ?? event.content.version ?? null,
         title: publishTitle(event),
       });
     },

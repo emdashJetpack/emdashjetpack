@@ -1,7 +1,7 @@
 import type { SandboxedPlugin } from "emdash/plugin";
 
 import { adminRoute } from "./admin/dashboard.js";
-import { beaconRoute } from "./modules/analytics.js";
+import { ANALYTICS_PRUNE_TASK, beaconRoute, pruneAnalytics } from "./modules/analytics.js";
 import {
   backfillRelatedPosts,
   indexPublishedEntry,
@@ -14,9 +14,11 @@ const plugin: SandboxedPlugin = {
   hooks: {
     "plugin:activate": async (_event, ctx) => {
       await ctx.cron?.schedule(RELATED_BACKFILL_TASK, { schedule: "*/5 * * * *" });
+      await ctx.cron?.schedule(ANALYTICS_PRUNE_TASK, { schedule: "*/15 * * * *" });
     },
     "plugin:deactivate": async (_event, ctx) => {
       await ctx.cron?.cancel(RELATED_BACKFILL_TASK);
+      await ctx.cron?.cancel(ANALYTICS_PRUNE_TASK);
     },
     "content:afterPublish": (event, ctx) => indexPublishedEntry(ctx, event),
     "content:afterUnpublish": async ({ collection, content }, ctx) => {
@@ -26,6 +28,7 @@ const plugin: SandboxedPlugin = {
       removeRelatedEntry(ctx, collection, id),
     cron: async ({ name }, ctx) => {
       if (name === RELATED_BACKFILL_TASK) await backfillRelatedPosts(ctx);
+      if (name === ANALYTICS_PRUNE_TASK) await pruneAnalytics(ctx);
     },
   },
   routes: {

@@ -26,9 +26,10 @@ export async function fetchJetpackRelatedPosts(
       headers: { Accept: "application/json" },
     });
     if (!response.ok) return [];
-    const data = (await response.json()) as { items?: unknown };
-    if (!Array.isArray(data.items)) return [];
-    return data.items.filter(
+    const payload = (await response.json()) as { success?: boolean; data?: { items?: unknown } };
+    const items = payload?.data?.items;
+    if (payload?.success !== true || !Array.isArray(items)) return [];
+    return items.filter(
       (item): item is JetpackRelatedItem =>
         typeof item === "object" &&
         item !== null &&

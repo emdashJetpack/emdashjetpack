@@ -59,6 +59,22 @@ describe("double opt-in", () => {
       status: "confirmed",
     });
 
+    const requestSubscription = async (listId: string) => {
+      const response = await host!.actions.routes.request("subscribe", {
+        headers: { Origin: "https://plugin.test" },
+        body: { email: "Reader@example.com", listId },
+      });
+      expect(response.status).toBe(200);
+      return response.json();
+    };
+    await expect(requestSubscription("default")).resolves.toMatchObject({
+      data: { ok: true, status: "confirmed" },
+    });
+    await expect(requestSubscription("another")).resolves.toMatchObject({
+      data: { ok: false, error: "list_mismatch" },
+    });
+    expect(await host.inspect.email()).toHaveLength(2);
+
     const unsubscribeToken = pending[0]!.data.unsubscribeToken;
     await host.actions.routes.request("unsubscribe", {
       method: "GET",
@@ -72,6 +88,22 @@ describe("double opt-in", () => {
     expect(await host.inspect.storage.get("subscribers", pending[0]!.id)).toMatchObject({
       status: "unsubscribed",
     });
+    await expect(requestSubscription("another")).resolves.toMatchObject({
+      data: { ok: false, error: "list_mismatch" },
+    });
+    const resubscription = new URL(await subscribe(host, "Reader@example.com"));
+    expect(await host.inspect.storage.get("subscribers", pending[0]!.id)).toMatchObject({
+      listId: "default",
+      status: "pending",
+    });
+    expect(
+      (await submitAction(host, "unsubscribe", unsubscribeToken)).headers.get("Location"),
+    ).toBe("/jetpack/newsletter?result=invalid");
+    expect(
+      (await submitAction(host, "confirm", resubscription.searchParams.get("token")!)).headers.get(
+        "Location",
+      ),
+    ).toBe("/jetpack/newsletter?result=confirmed");
   });
 
   it("renders the newsletter admin dashboard", async () => {
@@ -144,6 +176,10 @@ describe("double opt-in", () => {
     const [completed] = await host.inspect.storage.list("digest_jobs");
     expect(completed?.data).toMatchObject({ status: "completed", sent: 1, pending: [] });
     expect(await host.inspect.email()).toHaveLength(2);
+    const page = await host.admin.loadPage("/newsletter");
+    expect(JSON.stringify(page.blocks)).toContain(
+      "Pending: 0 · Delivered: 1 · Failed: 0 · Uncertain: 0",
+    );
 
     const messages = await host.inspect.email();
     const digest = messages.find(
@@ -153,4 +189,94 @@ describe("double opt-in", () => {
     );
     expect(String(digest?.text)).toMatch(/Unsubscribe: https:\/\//);
   });
+});
+
+it("recovers a digest after a restart without resending an uncertain attempt or emailing ineligible recipients", async () => {
+  const runtime = await createPluginRuntimeTestHost();
+  host = runtime;
+  await runtime.actions.plugin.activate();
+  await runtime.fixtures.collection({
+    slug: "posts",
+    label: "Posts",
+    urlPattern: "/posts/{slug}",
+    fields: [{ slug: "title", label: "Title", type: "string", required: true }],
+  });
+  const entry = await runtime.fixtures.content("posts", {
+    slug: "published",
+    status: "published",
+    data: { title: "Published digest" },
+  });
+  const hidden = await runtime.fixtures.content("posts", {
+    slug: "draft",
+    status: "draft",
+    data: { title: "Unpublished digest" },
+  });
+  const start = new Date().toISOString();
+  await runtime.fixtures.plugin.setting(STORAGE_KEYS.newsletterConfig(), {
+    digest: { enabled: true },
+  });
+  for (const [id, status] of [
+    ["cancelled", "unsubscribed"],
+    ["eligible", "confirmed"],
+  ]) {
+    await runtime.fixtures.plugin.storage("subscribers", id!, {
+      email: `${id}@example.com`,
+      listId: "default",
+      unsubscribeToken: "fixture",
+      status,
+      createdAt: start,
+      updatedAt: start,
+    });
+  }
+  const job = {
+    collection: "posts",
+    entryId: entry.id,
+    title: "Published digest",
+    listId: "default",
+    createdAt: start,
+    status: "queued",
+    claimedUntil: Date.now() - 1000,
+    pending: [
+      { id: "cancelled", attempts: 0 },
+      { id: "eligible", attempts: 0 },
+    ],
+    inFlight: { id: "interrupted", attempts: 1 },
+    sent: 1,
+    failed: 0,
+    skipped: 0,
+    uncertain: 0,
+  };
+  await runtime.fixtures.plugin.storage("digest_jobs", "recovering", job);
+  await runtime.fixtures.plugin.storage("digest_jobs", "unpublished", {
+    ...job,
+    entryId: hidden.id,
+    title: "Unpublished digest",
+    inFlight: null,
+    sent: 0,
+  });
+  await runtime.restart();
+  for (let run = 0; run < 3; run++) {
+    await runtime.transport.invokeHook("cron", { name: DIGEST_TASK, scheduledAt: start });
+  }
+  expect(await runtime.inspect.email()).toEqual([
+    expect.objectContaining({ to: "eligible@example.com" }),
+  ]);
+  expect(await runtime.inspect.storage.get("digest_jobs", "recovering")).toMatchObject({
+    status: "completed",
+    sent: 2,
+    skipped: 1,
+    uncertain: 1,
+    inFlight: null,
+  });
+  expect(await runtime.inspect.storage.get("digest_jobs", "unpublished")).toMatchObject({
+    status: "completed",
+    sent: 0,
+    skipped: 2,
+    uncertain: 0,
+    inFlight: null,
+  });
+  const page = await runtime.admin.loadPage("/newsletter");
+  expect(JSON.stringify(page.blocks)).toContain(
+    "Delivered: 2 · Failed: 0 · Uncertain: 1 · Skipped: 1",
+  );
 });

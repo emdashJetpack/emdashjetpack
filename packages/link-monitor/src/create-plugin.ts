@@ -4,22 +4,20 @@ import { pluginRoute } from "emdash/plugin";
 import { backfillPublishedEntries } from "../../shared/src/backfill.ts";
 
 import { createReportRoute } from "./admin/report.js";
-import {
-  drainPendingLinkChecks,
-  enqueueUrls,
-  setLinkCheckNetworkPolicy,
-  type LinkCheckResult,
-} from "./check-links.js";
+import { setLinkCheckNetworkPolicy, type LinkCheckResult } from "./check-links.js";
 import { extractUrlsFromUnknown } from "./extract-urls.js";
 import { entryLinksKey, linkStatusKey } from "./keys.js";
+import { drainDueChecks, getIndexedLink, updateLinkReference } from "./link-index.js";
 import type { LinkMonitorNetworkPolicy } from "./network-policy.js";
 
 const CRON_TASK_NAME = "check-links";
 const BACKFILL_TASK = "backfill-links";
+const BACKFILL_DONE = "state:link-index-complete";
 
 async function indexPublishedEntry(
   ctx: PluginContext,
   event: ContentStateChangeEvent,
+  policy: LinkMonitorNetworkPolicy,
 ): Promise<void> {
   const id = typeof event.content.id === "string" ? event.content.id : "";
   if (!id) return;
@@ -32,15 +30,32 @@ async function indexPublishedEntry(
       : event.content;
 
   const urls = extractUrlsFromUnknown(fieldData);
-  await ctx.kv.set(entryLinksKey(event.collection, id), {
-    urls,
-    scannedAt: new Date().toISOString(),
-  });
-  await enqueueUrls(ctx, urls);
+  await syncEntryLinks(ctx, policy, event.collection, id, urls);
+}
+
+async function syncEntryLinks(
+  ctx: PluginContext,
+  policy: LinkMonitorNetworkPolicy,
+  collection: string,
+  id: string,
+  urls: string[],
+): Promise<void> {
+  const key = entryLinksKey(collection, id);
+  const previous = await ctx.kv.get<{ urls: string[] }>(key);
+  const current = new Set(urls);
+  for (const url of new Set([...(previous?.urls ?? []), ...urls])) {
+    await updateLinkReference(ctx, policy, url, { collection, id }, current.has(url));
+  }
+  if (urls.length) await ctx.kv.set(key, { urls, scannedAt: new Date().toISOString() });
+  else await ctx.kv.delete(key);
 }
 
 export function createLinkMonitorPlugin(networkPolicy: LinkMonitorNetworkPolicy): SandboxedPlugin {
   setLinkCheckNetworkPolicy(networkPolicy);
+  const policyVersion = JSON.stringify(
+    networkPolicy.mode === "allowlist" ? [...networkPolicy.allowedHosts].sort() : null,
+  );
+  const backfillKey = `state:link-index-backfill:${policyVersion}`;
 
   return {
     hooks: {
@@ -53,37 +68,43 @@ export function createLinkMonitorPlugin(networkPolicy: LinkMonitorNetworkPolicy)
         await ctx.cron?.cancel(CRON_TASK_NAME);
         await ctx.cron?.cancel(BACKFILL_TASK);
       },
-      "content:afterPublish": (event, ctx) => indexPublishedEntry(ctx, event),
+      "content:afterPublish": (event, ctx) => indexPublishedEntry(ctx, event, networkPolicy),
       "content:afterUnpublish": async ({ collection, content }, ctx) => {
         if (typeof content.id === "string")
-          await ctx.kv.delete(entryLinksKey(collection, content.id));
+          await syncEntryLinks(ctx, networkPolicy, collection, content.id, []);
       },
       "content:afterDelete": async ({ collection, id }, ctx) => {
-        await ctx.kv.delete(entryLinksKey(collection, id));
+        await syncEntryLinks(ctx, networkPolicy, collection, id, []);
       },
       cron: async (event, ctx) => {
-        if (event.name === BACKFILL_TASK) {
+        if (event.name !== BACKFILL_TASK && event.name !== CRON_TASK_NAME) return;
+        if (event.name === BACKFILL_TASK || (await ctx.kv.get(BACKFILL_DONE)) !== policyVersion) {
           const collections = ((await ctx.schema?.listCollections()) ?? [])
             .map(({ slug }) => slug)
             .sort();
           const complete = await backfillPublishedEntries(
             ctx,
-            "state:link-backfill",
+            backfillKey,
             collections,
-            indexPublishedEntry,
+            (backfillCtx, entry) => indexPublishedEntry(backfillCtx, entry, networkPolicy),
           );
-          if (complete) await ctx.cron?.cancel(BACKFILL_TASK);
-          return;
+          if (complete) {
+            await ctx.cron?.cancel(BACKFILL_TASK);
+            await ctx.kv.set(BACKFILL_DONE, policyVersion);
+          } else if (event.name !== BACKFILL_TASK) {
+            await ctx.cron?.schedule(BACKFILL_TASK, { schedule: "*/5 * * * *" });
+          }
+          if (event.name === BACKFILL_TASK) return;
         }
-        if (event.name !== CRON_TASK_NAME) return;
-        const processed = await drainPendingLinkChecks(ctx);
+        const clock = Date.parse(event.scheduledAt);
+        const processed = await drainDueChecks(ctx, Number.isFinite(clock) ? clock : Date.now());
         if (processed > 0) {
           ctx.log.debug("link checks completed", { processed });
         }
       },
     },
     routes: {
-      admin: createReportRoute(networkPolicy),
+      admin: createReportRoute(),
       catalog: pluginRoute({
         public: true,
         methods: ["GET"],
@@ -122,7 +143,9 @@ export function createLinkMonitorPlugin(networkPolicy: LinkMonitorNetworkPolicy)
           const urls = row?.urls ?? [];
           const links: LinkCheckResult[] = [];
           for (const url of urls) {
-            const cached = await ctx.kv.get<LinkCheckResult>(linkStatusKey(url));
+            const indexed = await getIndexedLink(ctx, url);
+            const cached =
+              indexed?.result ?? (await ctx.kv.get<LinkCheckResult>(linkStatusKey(url)));
             links.push(
               cached ?? {
                 url,

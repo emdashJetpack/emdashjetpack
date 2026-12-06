@@ -5,6 +5,8 @@ import LeadCaptureForm from "@emdashjetpack/astro/components/LeadCaptureForm.ast
 import NewsletterForm from "@emdashjetpack/astro/components/NewsletterForm.astro";
 import PaywallGate from "@emdashjetpack/astro/components/PaywallGate.astro";
 import Base from "../../layouts/Base.astro";
+
+Astro.response.headers.set("Cache-Control", "private, no-store");
 ---
 
 <Base

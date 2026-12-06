@@ -13,7 +13,7 @@ it("retries only failed recipients and bounds each batch", async () => {
     createdAt: "2026-01-01T00:00:00.000Z",
     status: "queued",
     claimedUntil: 0,
-    pending: recipients.map((id) => ({ id, attempts: 0 })),
+    pending: recipients.map((id) => ({ id, attempts: id === "six" ? 2 : 0 })),
     inFlight: null,
     sent: 0,
     failed: 0,
@@ -22,6 +22,7 @@ it("retries only failed recipients and bounds each batch", async () => {
   };
   let rejectOnce = true;
   const send = vi.fn(async ({ to }: { to: string }) => {
+    if (to === "six@example.com") throw new Error("Transport rejected the recipient");
     if (to === "two@example.com" && rejectOnce) {
       rejectOnce = false;
       throw new Error("Transport temporarily unavailable");
@@ -57,6 +58,7 @@ it("retries only failed recipients and bounds each batch", async () => {
     },
     content: { getPublicUrl: async () => "https://example.com/posts/post" },
     site: { name: "Site" },
+    log: { warn: vi.fn() },
     url: (path: string) => `https://example.com${path}`,
     plugin: { id: "emdashjetpack-newsletter" },
   } as unknown as PluginContext;
@@ -68,7 +70,7 @@ it("retries only failed recipients and bounds each batch", async () => {
     claimedUntil: 0,
     sent: 4,
     pending: [
-      { id: "six", attempts: 0 },
+      { id: "six", attempts: 2 },
       { id: "two", attempts: 1 },
     ],
     inFlight: null,
@@ -79,5 +81,5 @@ it("retries only failed recipients and bounds each batch", async () => {
   expect(send.mock.calls.map(([{ to }]) => to)).toEqual(
     [...recipients, "two"].map((id) => `${id}@example.com`),
   );
-  expect(job).toMatchObject({ status: "completed", sent: 6, pending: [], failed: 0 });
+  expect(job).toMatchObject({ status: "completed", sent: 5, pending: [], failed: 1 });
 });

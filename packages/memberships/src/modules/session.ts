@@ -31,7 +31,11 @@ export async function readMemberSession(
     return { ok: false, error: "invalid_session" };
   }
 
-  if (new Date(session.expiresAt).getTime() <= Date.now()) {
+  const expiry = Date.parse(session.expiresAt);
+  if (!Number.isFinite(expiry) || typeof session.subscriptionId !== "string") {
+    return { ok: false, error: "invalid_session" };
+  }
+  if (expiry <= Date.now()) {
     await ctx.kv.delete(STORAGE_KEYS.membershipSession(sessionToken));
     return { ok: true, active: false, reason: "expired" };
   }

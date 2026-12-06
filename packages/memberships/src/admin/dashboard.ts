@@ -1,6 +1,6 @@
 import { blocks, elements, type BlockInteraction } from "@emdash-cms/blocks/server";
 import { MembershipsConfigSchema, type MembershipsConfig } from "../../../shared/src/index.ts";
-import { pluginRoute, type PluginContext } from "emdash/plugin";
+import { pluginRoute } from "emdash/plugin";
 
 import { loadMembershipsConfig, saveMembershipsConfig } from "../modules/config.js";
 

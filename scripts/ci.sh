@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
 # Local CI (replaces GitHub Actions while Actions credits are unavailable).
-# Modeled on dashcommerce's verify job: install, validate, typecheck, test, build.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"

@@ -14,7 +14,7 @@
 
   "capabilities": ["content:read", "schema:read", "network:request"],
   "allowedHosts": ["example.com", "other.test"],
-  "storage": {},
+  "storage": { "report_links": { "indexes": ["group", "sortKey", "dueAt"] } },
   "admin": {
     "pages": [{ "path": "/link-monitor", "label": "Link Monitor", "icon": "link" }],
   },

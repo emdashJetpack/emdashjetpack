@@ -22,9 +22,15 @@ export async function fetchDashcommerceSubscription(
 > {
   if (!ctx.http) return { ok: false, error: "network_unavailable" };
   const pluginId = config.dashcommerce.pluginId;
-  const response = await ctx.http.fetch(dashcommerceStateUrl(siteOrigin, pluginId, token), {
-    headers: { Accept: "application/json" },
-  });
+  let response: Response;
+  try {
+    response = await ctx.http.fetch(dashcommerceStateUrl(siteOrigin, pluginId, token), {
+      headers: { Accept: "application/json" },
+      redirect: "error",
+    });
+  } catch {
+    return { ok: false, error: "dashcommerce_unavailable" };
+  }
   if (!response.ok) {
     return { ok: false, error: "dashcommerce_state_failed", status: response.status };
   }
