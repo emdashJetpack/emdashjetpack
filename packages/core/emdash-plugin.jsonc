@@ -8,6 +8,11 @@
   "author": { "name": "Alexander Asomba" },
   "security": { "email": "alex@theworkflow.dev" },
   "repo": "https://github.com/emdashJetpack/emdashjetpack",
+  "release": {
+    "artifacts": {
+      "icon": { "file": "./assets/jetpack-icon.png" },
+    },
+  },
 
   "name": "EmDash Jetpack",
   "description": "Cookie-free pageviews, related posts, editor link suggestions, and a setup guide for Jetpack add-ons.",

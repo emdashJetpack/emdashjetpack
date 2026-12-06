@@ -8,6 +8,11 @@
   "author": { "name": "Alexander Asomba" },
   "security": { "email": "alex@theworkflow.dev" },
   "repo": "https://github.com/emdashJetpack/emdashjetpack",
+  "release": {
+    "artifacts": {
+      "icon": { "file": "./assets/jetpack-icon.png" },
+    },
+  },
 
   "name": "EmDash Jetpack Link Monitor (scoped)",
   "description": "Link catalog and HTTP checks limited to declared allowedHosts (stricter trust contract than the unrestricted monitor).",

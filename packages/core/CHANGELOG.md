@@ -1,5 +1,11 @@
 # emdashjetpack
 
+## 0.3.2
+
+### Patch Changes
+
+- Show the EmDash Jetpack brand icon in plugin registry listings.
+
 ## 0.3.1
 
 ### Patch Changes

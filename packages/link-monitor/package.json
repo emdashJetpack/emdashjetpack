@@ -1,6 +1,6 @@
 {
   "name": "@emdashjetpack/link-monitor",
-  "version": "0.5.1",
+  "version": "0.5.2",
   "description": "Broken link, redirect, and incoming-link reports for EmDash.",
   "license": "MIT",
   "repository": {

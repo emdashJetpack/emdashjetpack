@@ -8,6 +8,11 @@
   "author": { "name": "Alexander Asomba" },
   "security": { "email": "alex@theworkflow.dev" },
   "repo": "https://github.com/emdashJetpack/emdashjetpack",
+  "release": {
+    "artifacts": {
+      "icon": { "file": "./assets/jetpack-icon.png" },
+    },
+  },
 
   "name": "EmDash Jetpack Memberships",
   "description": "Verify DashCommerce subscription tokens for member content and paywalls (pairs with @dashcommerce/core).",

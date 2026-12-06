@@ -1,6 +1,6 @@
 {
   "name": "@emdashjetpack/link-monitor-scoped",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "description": "EmDash link reports with an outbound host allowlist.",
   "license": "MIT",
   "repository": {

@@ -1,6 +1,6 @@
 {
   "name": "@emdashjetpack/social",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Publish-triggered webhook delivery with tracking for EmDash.",
   "license": "MIT",
   "repository": {

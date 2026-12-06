@@ -1,5 +1,11 @@
 # @emdashjetpack/crm
 
+## 0.1.3
+
+### Patch Changes
+
+- Show the EmDash Jetpack brand icon in plugin registry listings.
+
 ## 0.1.2
 
 ### Patch Changes
