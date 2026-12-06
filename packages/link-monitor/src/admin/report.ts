@@ -1,7 +1,8 @@
 import { blocks, elements, type Block, type BlockInteraction } from "@emdash-cms/blocks/server";
 import { pluginRoute, type PluginContext } from "emdash/plugin";
 
-import { getIndexedLink, indexedLinks, REPORT_GROUPS } from "../link-index.js";
+import { hasIncomingLinks } from "../incoming-links.js";
+import { getIndexedLink, indexedLinks, REPORT_GROUPS, type ReportGroup } from "../link-index.js";
 
 const PAGE_SIZE = 10;
 
@@ -9,7 +10,7 @@ async function reportPage(ctx: PluginContext, after?: string, before?: string) {
   const boundary = after ? { gt: after } : before ? { lt: before } : undefined;
   const { items, hasMore } = await indexedLinks(ctx).query({
     where: {
-      group: { lt: REPORT_GROUPS.length },
+      group: { in: Object.keys(REPORT_GROUPS).map(Number) },
       ...(boundary ? { sortKey: boundary } : {}),
     },
     orderBy: { sortKey: before ? "desc" : "asc" },
@@ -31,7 +32,71 @@ function pageOffset(requested: number, count: number): number {
   );
 }
 
-export function createReportRoute() {
+async function orphanPage(
+  ctx: PluginContext,
+  collection: string | undefined,
+  cursor: string | undefined,
+  ready: boolean,
+): Promise<Block[]> {
+  const response: Block[] = [
+    blocks.header("Entries without incoming links"),
+    blocks.context(
+      "Checks direct links from published entries. Menus, redirects and external sites are outside this report.",
+    ),
+  ];
+  if (!ready) {
+    response.push(
+      blocks.context("Link indexing is in progress. Check again after the backfill completes."),
+    );
+  } else if (ctx.content?.getPublicUrl && ctx.schema && ctx.site.url) {
+    const collections = (await ctx.schema.listCollections())
+      .filter(({ routable }) => routable)
+      .map(({ slug }) => slug)
+      .sort();
+    const slug = collection && collections.includes(collection) ? collection : collections[0];
+    if (slug) {
+      const next = collections[collections.indexOf(slug) + 1];
+      const { items, cursor: nextCursor } = await ctx.content.list(slug, {
+        where: { status: "published" },
+        limit: 6,
+        ...(slug === collection && cursor ? { cursor } : {}),
+      });
+      response.push(blocks.context(`Collection: ${slug}`));
+      for (const entry of items) {
+        const url = await ctx.content.getPublicUrl(slug, entry.id);
+        if (url && !(await hasIncomingLinks(ctx, slug, entry.id, url))) {
+          const title = typeof entry.data.title === "string" ? entry.data.title : entry.slug;
+          response.push(
+            blocks.actions([
+              elements.link((title || url).slice(0, 120), {
+                kind: "content",
+                collection: slug,
+                id: entry.id,
+              }),
+            ]),
+          );
+        }
+      }
+      if (!response.some(({ type }) => type === "actions"))
+        response.push(blocks.context("No entries without incoming links on this page."));
+      if (nextCursor || next) {
+        response.push(
+          blocks.actions([
+            elements.button("orphans", "Next", {
+              value: nextCursor ? { collection: slug, cursor: nextCursor } : { collection: next },
+            }),
+          ]),
+        );
+      }
+    }
+  } else {
+    response.push(blocks.context("Set the public site URL to check incoming links."));
+  }
+  response.push(blocks.actions([elements.button("report", "All links")]));
+  return response;
+}
+
+export function createReportRoute(backfillDone: string, indexVersion: string) {
   return pluginRoute({
     methods: ["POST"],
     request: { body: "json" },
@@ -44,12 +109,29 @@ export function createReportRoute() {
               offset?: unknown;
               before?: unknown;
               after?: unknown;
+              collection?: unknown;
+              cursor?: unknown;
             } | null)
           : null;
+      if (interaction?.type === "block_action" && interaction.action_id === "orphans") {
+        const collection = typeof value?.collection === "string" ? value.collection : undefined;
+        const cursor = typeof value?.cursor === "string" ? value.cursor : undefined;
+        return {
+          blocks: await orphanPage(
+            ctx,
+            collection,
+            cursor,
+            (await ctx.kv.get(backfillDone)) === `${indexVersion}:${ctx.site.url ?? ""}`,
+          ),
+        };
+      }
       const requested = Number.isSafeInteger(value?.offset)
         ? Math.max(0, Number(value?.offset))
         : 0;
-      const response: Block[] = [blocks.header("Link Monitor")];
+      const response: Block[] = [
+        blocks.header("Link Monitor"),
+        blocks.actions([elements.button("orphans", "Entries without incoming links")]),
+      ];
 
       const selected =
         interaction?.type === "block_action" &&
@@ -60,6 +142,11 @@ export function createReportRoute() {
       if (selected) {
         const entryOffset = pageOffset(requested, selected.entries.length);
         response.push(blocks.context(selected.url.slice(0, 1800)));
+        if (selected.result?.redirectedTo) {
+          response.push(
+            blocks.context(`Redirects to ${selected.result.redirectedTo}`.slice(0, 1800)),
+          );
+        }
         const entries = await Promise.all(
           selected.entries.slice(entryOffset, entryOffset + PAGE_SIZE).map(async (entry) => ({
             entry,
@@ -110,10 +197,14 @@ export function createReportRoute() {
       }
       let previousGroup: number | undefined;
       for (const { url, entries, group, result } of rows) {
-        const label = REPORT_GROUPS[group];
+        const label = REPORT_GROUPS[group as ReportGroup];
         if (label && group !== previousGroup) response.push(blocks.header(label));
         previousGroup = group;
-        const status = result?.statusCode ? `HTTP ${result.statusCode} · ` : "";
+        const status = result?.redirectedTo
+          ? `Redirects to ${result.redirectedTo.slice(0, 500)} · HTTP ${result.statusCode} · `
+          : result?.statusCode
+            ? `HTTP ${result.statusCode} · `
+            : "";
         const entryLabel = entries.length === 1 ? "entry" : "entries";
         response.push(
           blocks.section(

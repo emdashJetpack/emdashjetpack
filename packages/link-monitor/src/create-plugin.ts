@@ -2,10 +2,12 @@ import type { ContentStateChangeEvent, PluginContext, SandboxedPlugin } from "em
 import { pluginRoute } from "emdash/plugin";
 
 import { backfillPublishedEntries } from "../../shared/src/backfill.ts";
+import { extractContentLinks } from "../../shared/src/content-links.ts";
 
 import { createReportRoute } from "./admin/report.js";
-import { setLinkCheckNetworkPolicy, type LinkCheckResult } from "./check-links.js";
-import { extractUrlsFromUnknown } from "./extract-urls.js";
+import { seoChecklist } from "./admin/seo-checklist.js";
+import type { LinkCheckResult } from "./check-links.js";
+import { syncIncomingLinks } from "./incoming-links.js";
 import { entryLinksKey, linkStatusKey } from "./keys.js";
 import { drainDueChecks, getIndexedLink, updateLinkReference } from "./link-index.js";
 import type { LinkMonitorNetworkPolicy } from "./network-policy.js";
@@ -29,8 +31,9 @@ async function indexPublishedEntry(
       ? event.content.data
       : event.content;
 
-  const urls = extractUrlsFromUnknown(fieldData);
-  await syncEntryLinks(ctx, policy, event.collection, id, urls);
+  const publicUrl = await ctx.content?.getPublicUrl?.(event.collection, id);
+  const links = extractContentLinks(fieldData, publicUrl);
+  await syncEntryLinks(ctx, policy, event.collection, id, links);
 }
 
 async function syncEntryLinks(
@@ -38,29 +41,30 @@ async function syncEntryLinks(
   policy: LinkMonitorNetworkPolicy,
   collection: string,
   id: string,
-  urls: string[],
+  { urls, links }: ReturnType<typeof extractContentLinks>,
 ): Promise<void> {
   const key = entryLinksKey(collection, id);
-  const previous = await ctx.kv.get<{ urls: string[] }>(key);
+  const previous = await ctx.kv.get<{ urls: string[]; links?: string[] }>(key);
   const current = new Set(urls);
   for (const url of new Set([...(previous?.urls ?? []), ...urls])) {
     await updateLinkReference(ctx, policy, url, { collection, id }, current.has(url));
   }
-  if (urls.length) await ctx.kv.set(key, { urls, scannedAt: new Date().toISOString() });
+  await syncIncomingLinks(ctx, { collection, id }, previous?.links ?? [], links);
+  if (urls.length) await ctx.kv.set(key, { urls, links, scannedAt: new Date().toISOString() });
   else await ctx.kv.delete(key);
 }
 
 export function createLinkMonitorPlugin(networkPolicy: LinkMonitorNetworkPolicy): SandboxedPlugin {
-  setLinkCheckNetworkPolicy(networkPolicy);
-  const policyVersion = JSON.stringify(
+  const indexVersion = JSON.stringify([
+    2,
     networkPolicy.mode === "allowlist" ? [...networkPolicy.allowedHosts].sort() : null,
-  );
-  const backfillKey = `state:link-index-backfill:${policyVersion}`;
+  ]);
 
   return {
     hooks: {
       "plugin:activate": async (_event, ctx) => {
         if (!ctx.cron) return;
+        await ctx.kv.delete(BACKFILL_DONE);
         await ctx.cron.schedule(CRON_TASK_NAME, { schedule: "0 * * * *" });
         await ctx.cron.schedule(BACKFILL_TASK, { schedule: "*/5 * * * *" });
       },
@@ -71,14 +75,16 @@ export function createLinkMonitorPlugin(networkPolicy: LinkMonitorNetworkPolicy)
       "content:afterPublish": (event, ctx) => indexPublishedEntry(ctx, event, networkPolicy),
       "content:afterUnpublish": async ({ collection, content }, ctx) => {
         if (typeof content.id === "string")
-          await syncEntryLinks(ctx, networkPolicy, collection, content.id, []);
+          await syncEntryLinks(ctx, networkPolicy, collection, content.id, { urls: [], links: [] });
       },
       "content:afterDelete": async ({ collection, id }, ctx) => {
-        await syncEntryLinks(ctx, networkPolicy, collection, id, []);
+        await syncEntryLinks(ctx, networkPolicy, collection, id, { urls: [], links: [] });
       },
       cron: async (event, ctx) => {
         if (event.name !== BACKFILL_TASK && event.name !== CRON_TASK_NAME) return;
-        if (event.name === BACKFILL_TASK || (await ctx.kv.get(BACKFILL_DONE)) !== policyVersion) {
+        const version = `${indexVersion}:${ctx.site.url ?? ""}`;
+        if ((await ctx.kv.get(BACKFILL_DONE)) !== version) {
+          const backfillKey = `state:link-index-backfill:${version}`;
           const collections = ((await ctx.schema?.listCollections()) ?? [])
             .map(({ slug }) => slug)
             .sort();
@@ -90,21 +96,26 @@ export function createLinkMonitorPlugin(networkPolicy: LinkMonitorNetworkPolicy)
           );
           if (complete) {
             await ctx.cron?.cancel(BACKFILL_TASK);
-            await ctx.kv.set(BACKFILL_DONE, policyVersion);
+            await ctx.kv.set(BACKFILL_DONE, version);
           } else if (event.name !== BACKFILL_TASK) {
             await ctx.cron?.schedule(BACKFILL_TASK, { schedule: "*/5 * * * *" });
           }
-          if (event.name === BACKFILL_TASK) return;
         }
+        if (event.name === BACKFILL_TASK) return;
         const clock = Date.parse(event.scheduledAt);
-        const processed = await drainDueChecks(ctx, Number.isFinite(clock) ? clock : Date.now());
+        const processed = await drainDueChecks(
+          ctx,
+          Number.isFinite(clock) ? clock : Date.now(),
+          networkPolicy,
+        );
         if (processed > 0) {
           ctx.log.debug("link checks completed", { processed });
         }
       },
     },
     routes: {
-      admin: createReportRoute(),
+      admin: createReportRoute(BACKFILL_DONE, indexVersion),
+      "seo-checklist": seoChecklist,
       catalog: pluginRoute({
         public: true,
         methods: ["GET"],

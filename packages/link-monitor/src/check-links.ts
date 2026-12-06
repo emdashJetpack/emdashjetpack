@@ -2,18 +2,7 @@ import type { PluginContext } from "emdash/plugin";
 
 import { urlHostAllowed } from "./host-allowlist.js";
 import { linkStatusKey } from "./keys.js";
-import { type LinkMonitorNetworkPolicy, UNRESTRICTED_NETWORK_POLICY } from "./network-policy.js";
-
-let networkPolicy: LinkMonitorNetworkPolicy = UNRESTRICTED_NETWORK_POLICY;
-
-export function setLinkCheckNetworkPolicy(policy: LinkMonitorNetworkPolicy): void {
-  networkPolicy = policy;
-}
-
-function isUrlEligibleForCheck(url: string): boolean {
-  if (networkPolicy.mode === "unrestricted") return true;
-  return urlHostAllowed(url, networkPolicy.allowedHosts);
-}
+import type { LinkMonitorNetworkPolicy } from "./network-policy.js";
 
 export interface LinkCheckResult {
   url: string;
@@ -21,6 +10,7 @@ export interface LinkCheckResult {
   statusCode: number;
   checkedAt: string;
   error?: string;
+  redirectedTo?: string;
 }
 
 async function fetchWithMethod(
@@ -41,8 +31,9 @@ export async function checkOutboundUrl(
   ctx: PluginContext,
   url: string,
   checkedAt: string,
+  policy: LinkMonitorNetworkPolicy,
 ): Promise<LinkCheckResult> {
-  if (!isUrlEligibleForCheck(url)) {
+  if (policy.mode === "allowlist" && !urlHostAllowed(url, policy.allowedHosts)) {
     const result: LinkCheckResult = {
       url,
       ok: false,
@@ -59,7 +50,16 @@ export async function checkOutboundUrl(
     if (response.status === 405 || response.status === 501) {
       response = await fetchWithMethod(ctx, url, "GET");
     }
-    result = { url, ok: response.ok, statusCode: response.status, checkedAt };
+    const siteUrl = ctx.site.url;
+    const internal =
+      siteUrl && URL.canParse(siteUrl) && new URL(url).origin === new URL(siteUrl).origin;
+    result = {
+      url,
+      ok: response.ok,
+      statusCode: response.status,
+      checkedAt,
+      ...(internal && response.redirected && response.url ? { redirectedTo: response.url } : {}),
+    };
   } catch {
     result = { url, ok: false, statusCode: 0, checkedAt, error: "fetch_failed" };
   }

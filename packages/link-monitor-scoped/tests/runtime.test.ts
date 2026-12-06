@@ -78,10 +78,19 @@ describe("scoped link checks", () => {
   it("groups hosts outside the allowlist separately", async () => {
     host = await createPluginRuntimeTestHost();
     await host.actions.plugin.activate();
-    await host.transport.invokeHook("content:afterPublish", {
-      collection: "posts",
-      content: { id: "example", data: { body: "https://denied.example.org/x" } },
+    await host.fixtures.collection({
+      slug: "posts",
+      label: "Posts",
+      fields: [{ slug: "body", label: "Body", type: "text" }],
     });
+    const entry = await host.fixtures.content("posts", {
+      slug: "outside-allowlist",
+      status: "draft",
+      data: { body: "https://denied.example.org/x" },
+    });
+    const published = await host.actions.content.publish("posts", entry.id);
+    expect(published.success).toBe(true);
+    await host.waitForDeferredTasks();
     const page = await host.admin.loadPage("/link-monitor");
     expect(page.blocks).toContainEqual(
       expect.objectContaining({ type: "header", text: "Outside the host allowlist" }),
@@ -89,5 +98,53 @@ describe("scoped link checks", () => {
     expect(page.blocks).not.toContainEqual(
       expect.objectContaining({ type: "header", text: "Broken" }),
     );
+  });
+});
+
+it("resolves relative links and keeps protocol-relative requests inside the host policy", async () => {
+  host = await createPluginRuntimeTestHost({ site: { url: "https://example.com" } });
+  await host.actions.plugin.activate();
+  await host.fixtures.collection({
+    slug: "posts",
+    label: "Posts",
+    urlPattern: "/posts/{slug}",
+    fields: [{ slug: "body", label: "Body", type: "portableText" }],
+  });
+  const entry = await host.fixtures.content("posts", {
+    slug: "source",
+    status: "published",
+    publishedAt: new Date().toISOString(),
+    data: {
+      body: [
+        {
+          _type: "block",
+          markDefs: [
+            { _type: "link", _key: "allowed", href: "/internal" },
+            { _type: "link", _key: "denied", href: "//denied.example.org/internal" },
+          ],
+          children: [{ _type: "span", text: "Links", marks: ["allowed", "denied"] }],
+        },
+      ],
+    },
+  });
+  await host.http.respond("https://example.com/internal", new Response(null, { status: 404 }));
+  await host.transport.invokeHook("cron", {
+    name: "check-links",
+    scheduledAt: new Date().toISOString(),
+  });
+  expect(host.http.requests().map(({ url }) => url)).toEqual(["https://example.com/internal"]);
+  const report = await host.transport.invokeRoute(
+    "report",
+    { collection: "posts", id: entry.id },
+    { method: "GET" },
+  );
+  expect(report).toEqual({
+    links: [
+      expect.objectContaining({ url: "https://example.com/internal", statusCode: 404 }),
+      expect.objectContaining({
+        url: "https://denied.example.org/internal",
+        error: "host_not_allowed",
+      }),
+    ],
   });
 });

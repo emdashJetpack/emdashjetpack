@@ -8,18 +8,24 @@ import { linkStatusKey } from "./keys.js";
 import type { LinkMonitorNetworkPolicy } from "./network-policy.js";
 
 export type Entry = { collection: string; id: string };
-export const REPORT_GROUPS = ["Broken", "Unchecked", "Outside the host allowlist"];
+export const REPORT_GROUPS = {
+  0: "Broken",
+  1: "Unchecked",
+  2: "Outside the host allowlist",
+  4: "Internal redirects",
+} as const;
+export type ReportGroup = keyof typeof REPORT_GROUPS;
 
 interface LinkRow {
   url: string;
   entries: Entry[];
-  group: number;
+  group: ReportGroup | 3;
   sortKey: string;
   dueAt: number | null;
   result?: LinkCheckResult;
 }
 
-const HEALTHY = REPORT_GROUPS.length;
+const HEALTHY = 3;
 const DAY_MS = 24 * 60 * 60_000;
 const CLAIM_MS = 30 * 60_000;
 
@@ -27,9 +33,9 @@ export function indexedLinks(ctx: PluginContext): StorageCollection<LinkRow> {
   return ctx.storage.report_links as StorageCollection<LinkRow>;
 }
 
-function classify(result?: LinkCheckResult): number {
+function classify(result?: LinkCheckResult): LinkRow["group"] {
   if (result?.error === "host_not_allowed") return 2;
-  if (result?.ok) return HEALTHY;
+  if (result?.ok) return result.redirectedTo ? 4 : HEALTHY;
   return result?.statusCode ? 0 : 1;
 }
 
@@ -84,7 +90,11 @@ export async function updateLinkReference(
   throw new Error("Link reference changed. Retry indexing the entry.");
 }
 
-export async function drainDueChecks(ctx: PluginContext, clock: number): Promise<number> {
+export async function drainDueChecks(
+  ctx: PluginContext,
+  clock: number,
+  policy: LinkMonitorNetworkPolicy,
+): Promise<number> {
   const links = indexedLinks(ctx);
   const { items } = await links.query({
     where: { dueAt: { gte: 0, lte: clock } },
@@ -101,7 +111,12 @@ export async function drainDueChecks(ctx: PluginContext, clock: number): Promise
       dueAt: clock + CLAIM_MS,
     });
     if (!claim.applied) continue;
-    const result = await checkOutboundUrl(ctx, current.value.url, new Date(clock).toISOString());
+    const result = await checkOutboundUrl(
+      ctx,
+      current.value.url,
+      new Date(clock).toISOString(),
+      policy,
+    );
     for (let attempt = 0; attempt < 12; attempt++) {
       const latest = await links.getVersioned(id);
       if (!latest || latest.value.dueAt !== clock + CLAIM_MS) break;

@@ -86,7 +86,10 @@ async function writeRelatedEntry(
   );
 }
 
-function scoreRelated(source: RelatedIndexEntry, candidate: RelatedIndexEntry): number {
+function scoreRelated(
+  source: Pick<RelatedIndexEntry, "id" | "collection" | "termIds">,
+  candidate: RelatedIndexEntry,
+): number {
   if (source.id === candidate.id && source.collection === candidate.collection) return -1;
   const sourceTerms = new Set(source.termIds);
   let overlap = 0;
@@ -94,6 +97,24 @@ function scoreRelated(source: RelatedIndexEntry, candidate: RelatedIndexEntry): 
     if (sourceTerms.has(id)) overlap += 1;
   }
   return overlap;
+}
+
+export async function rankRelatedPosts(
+  ctx: PluginContext,
+  source: Pick<RelatedIndexEntry, "id" | "collection" | "termIds">,
+) {
+  const listed = await ctx.kv.list(`rel:idx:${source.collection}:`);
+  const scored = [];
+  for (const row of listed) {
+    const parsed = RelatedIndexEntrySchema.safeParse(row.value);
+    if (!parsed.success) continue;
+    const candidate = parsed.data;
+    const score = scoreRelated(source, candidate);
+    if (score > 0) {
+      scored.push({ id: candidate.id, slug: candidate.slug, title: candidate.title, score });
+    }
+  }
+  return scored.sort((a, b) => b.score - a.score || a.title.localeCompare(b.title));
 }
 
 export const relatedRoute = pluginRoute({
@@ -125,25 +146,7 @@ export const relatedRoute = pluginRoute({
     const source = sourceParsed.data;
     if (!(await ctx.content.getPublicUrl(collection, source.id))) return { items: [] };
 
-    const prefix = `rel:idx:${collection}:`;
-    const listed = await ctx.kv.list(prefix);
-    const scored: Array<{ id: string; slug: string; title: string; score: number }> = [];
-
-    for (const row of listed) {
-      const candidateParsed = RelatedIndexEntrySchema.safeParse(row.value);
-      if (!candidateParsed.success) continue;
-      const candidate = candidateParsed.data;
-      const score = scoreRelated(source, candidate);
-      if (score <= 0) continue;
-      scored.push({
-        id: candidate.id,
-        slug: candidate.slug,
-        title: candidate.title,
-        score,
-      });
-    }
-
-    scored.sort((a, b) => b.score - a.score || a.title.localeCompare(b.title));
+    const scored = await rankRelatedPosts(ctx, source);
     const candidates = scored.slice(0, config.relatedPosts.maxResults);
     const items = await Promise.all(
       candidates.map(async (candidate) => {

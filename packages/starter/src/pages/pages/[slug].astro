@@ -8,6 +8,7 @@ import {
 import { PortableText } from "emdash/ui";
 import Base from "../../layouts/Base.astro";
 import { resolveBlogSiteIdentity } from "../../utils/site-identity";
+import { importedSeoDefaults } from "../../utils/imported-seo";
 import "../../styles/prose.css";
 
 const slug = decodeSlug(Astro.params.slug);
@@ -24,10 +25,13 @@ if (Astro.cache?.enabled) Astro.cache.set(cacheHint);
 if (!page) {
 	return Astro.rewrite("/404");
 }
-const { siteTitle } = resolveBlogSiteIdentity(await getSiteSettings());
+const settings = await getSiteSettings();
+const { siteTitle } = resolveBlogSiteIdentity(settings);
 const seo = getSeoMeta(page, {
+	...importedSeoDefaults(page.data),
 	siteTitle,
-	siteUrl: Astro.url.origin,
+	siteUrl: settings.url || Astro.url.origin,
+	titleSeparator: settings.seo?.titleSeparator,
 	path: Astro.url.pathname.replace(/\/$/, ""),
 });
 ---

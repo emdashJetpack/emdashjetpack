@@ -107,6 +107,48 @@ describe("runtime integration", () => {
     expect(await refreshed.json()).toMatchObject({ success: true, data: { items: [] } });
   });
 
+  it("suggests a new public destination from a saved draft without changing it", async () => {
+    host = await createPluginRuntimeTestHost({ site: { url: "https://publication.example" } });
+    await host.actions.plugin.activate();
+    await host.fixtures.collection({
+      slug: "posts",
+      label: "Posts",
+      urlPattern: "/posts/{slug}",
+      fields: [
+        { slug: "title", label: "Title", type: "string", required: true },
+        { slug: "body", label: "Body", type: "portableText" },
+      ],
+    });
+    await host.fixtures.taxonomyDefinition({ name: "tag", label: "Tags", collections: ["posts"] });
+    await host.fixtures.taxonomy({ name: "tag", slug: "news", label: "News" });
+
+    const create = async (title: string, body: unknown[] = []) => {
+      const result = await host!.actions.content.create("posts", {
+        data: { title, body },
+        taxonomies: { tag: ["news"] },
+      });
+      if (!result.success) throw new Error(result.error.message);
+      return result.data.item;
+    };
+    const linked = await create("Already linked");
+    const suggested = await create("Suggested");
+    await host.actions.content.publish("posts", linked.id);
+    await host.actions.content.publish("posts", suggested.id);
+    await host.waitForDeferredTasks();
+    const draft = await create("Draft", [
+      {
+        _type: "block",
+        markDefs: [{ _type: "link", _key: "target", href: "/posts/already-linked" }],
+        children: [{ _type: "span", text: "A link", marks: ["target"] }],
+      },
+    ]);
+    const panel = await host.admin.loadEditorPanel("internal-link-suggestions", "posts", draft.id);
+    const body = JSON.stringify(panel.blocks);
+    expect(body).toContain(await host.inspect.content.publicUrl("posts", suggested.id));
+    expect(body).not.toContain("/posts/already-linked");
+    expect((await host.inspect.content.get("posts", draft.id))?.status).toBe("draft");
+  });
+
   it("counts concurrent HTTP beacons without dropping accepted views", async () => {
     const runtime = await createPluginRuntimeTestHost();
     host = runtime;

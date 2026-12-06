@@ -1,6 +1,7 @@
 import type { SandboxedPlugin } from "emdash/plugin";
 
 import { adminRoute } from "./admin/dashboard.js";
+import { internalLinkSuggestions } from "./admin/internal-link-suggestions.js";
 import { ANALYTICS_PRUNE_TASK, beaconRoute, pruneAnalytics } from "./modules/analytics.js";
 import {
   backfillRelatedPosts,
@@ -33,6 +34,7 @@ const plugin: SandboxedPlugin = {
   },
   routes: {
     admin: adminRoute,
+    "internal-link-suggestions": internalLinkSuggestions,
     beacon: beaconRoute,
     related: relatedRoute,
     health: {
