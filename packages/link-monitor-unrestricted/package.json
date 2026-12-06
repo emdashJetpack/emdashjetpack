@@ -1,12 +1,12 @@
 {
-  "name": "@emdashjetpack/link-monitor-scoped",
-  "version": "0.5.1",
-  "description": "EmDash link reports with an outbound host allowlist.",
+  "name": "@emdashjetpack/link-monitor-unrestricted",
+  "version": "0.5.2",
+  "description": "EmDash link reports with unrestricted outbound network access.",
   "license": "MIT",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/emdashJetpack/emdashjetpack.git",
-    "directory": "packages/link-monitor-scoped"
+    "directory": "packages/link-monitor-unrestricted"
   },
   "files": [
     "dist",
@@ -25,7 +25,6 @@
     "access": "public"
   },
   "scripts": {
-    "provision-hosts": "node scripts/provision-hosts.mjs",
     "validate": "emdash-plugin validate",
     "build": "emdash-plugin build",
     "typecheck": "tsc --noEmit",
@@ -33,9 +32,6 @@
   },
   "dependencies": {
     "@emdash-cms/blocks": "1.7.0"
-  },
-  "devDependencies": {
-    "esbuild": "0.28.2"
   },
   "peerDependencies": {
     "emdash": "^1.6.0"

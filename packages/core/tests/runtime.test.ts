@@ -210,10 +210,10 @@ describe("runtime integration", () => {
           type: "actions",
           elements: expect.arrayContaining([
             expect.objectContaining({
-              label: "Configure the scoped npm install",
+              label: "Configure the allowlisted npm install",
               target: expect.objectContaining({
                 url: expect.stringContaining(
-                  "link-monitor-scoped/README.md#configure-an-npm-installation",
+                  "link-monitor/README.md#configure-an-npm-installation",
                 ),
               }),
             }),
@@ -251,8 +251,8 @@ describe("runtime integration", () => {
     for (const [name, activation] of [
       ["crm", "LeadCaptureForm.astro"],
       ["newsletter", "@emdashjetpack/astro/integration in"],
-      ["link-monitor", "unrestricted outbound network access"],
-      ["link-monitor-scoped", "the same allowedHosts list"],
+      ["link-monitor", "the same allowedHosts list"],
+      ["link-monitor-unrestricted", "unrestricted outbound network access"],
       ["memberships", "PaywallGate.astro"],
       ["ai", "Create translated draft"],
       ["social", "named HTTPS webhook"],

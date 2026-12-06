@@ -36,7 +36,7 @@ const leadEmail = "lead@example.test";
 const subscriberEmail = "reader@example.test";
 const newsletterPath = "/_emdash/api/plugins/emdashjetpack-newsletter";
 const starterAddons = ["crm", "newsletter", "memberships", "ai", "social"];
-const npmAddons = [...starterAddons, "link-monitor", "link-monitor-scoped"];
+const npmAddons = [...starterAddons, "link-monitor", "link-monitor-unrestricted"];
 const scopedHosts = ["docs.jetpack-smoke.test"];
 let server;
 let log = "";
@@ -381,10 +381,10 @@ async function verifyNpmAddons(origin, headers) {
   }
 
   const plugins = "/_emdash/api/plugins";
-  const scoped = `${plugins}/emdashjetpack-link-monitor-scoped`;
+  const allowlisted = `${plugins}/emdashjetpack-link-monitor`;
   for (const [path, networkPolicy] of [
-    [`${plugins}/emdashjetpack-link-monitor/health`, "unrestricted"],
-    [`${scoped}/health`, "allowlist"],
+    [`${plugins}/emdashjetpack-link-monitor-unrestricted/health`, "unrestricted"],
+    [`${allowlisted}/health`, "allowlist"],
   ]) {
     const check = await request(origin, path, { headers });
     assert.equal(check.status, 200);
@@ -409,7 +409,7 @@ async function verifyNpmAddons(origin, headers) {
   );
   await postJson(origin, `${posts}/${item.id}/publish`, {}, { headers });
   const report = await waitFor(async () => {
-    const result = await request(origin, `${scoped}/report?collection=posts&id=${item.id}`);
+    const result = await request(origin, `${allowlisted}/report?collection=posts&id=${item.id}`);
     assert.equal(result.status, 200);
     const { data: report } = await result.json();
     return report.links.length ? report.links : null;
@@ -507,34 +507,34 @@ try {
     );
     writeFileSync(
       join(site, "src/link-monitor-entry.mjs"),
-      'import { createScopedLinkMonitor } from "@emdashjetpack/link-monitor-scoped/sandbox";\n' +
+      'import { createAllowlistedLinkMonitor } from "@emdashjetpack/link-monitor/sandbox";\n' +
         'import allowedHosts from "./link-monitor-hosts.mjs";\n' +
-        "export default createScopedLinkMonitor(allowedHosts);\n",
+        "export default createAllowlistedLinkMonitor(allowedHosts);\n",
     );
     execFileSync(
       "pnpm",
       [
         "--filter",
-        "@emdashjetpack/link-monitor-scoped",
+        "@emdashjetpack/link-monitor",
         "exec",
         "esbuild",
         join(site, "src/link-monitor-entry.mjs"),
         "--bundle",
         "--platform=neutral",
         "--format=esm",
-        `--outfile=${join(site, ".emdash/link-monitor-scoped.mjs")}`,
+        `--outfile=${join(site, ".emdash/link-monitor.mjs")}`,
       ],
       { cwd: root, stdio: "inherit" },
     );
     config =
+      'import jetpackLinkMonitorUnrestricted from "@emdashjetpack/link-monitor-unrestricted";\n' +
       'import jetpackLinkMonitor from "@emdashjetpack/link-monitor";\n' +
-      'import jetpackScopedLinkMonitor from "@emdashjetpack/link-monitor-scoped";\n' +
       'import allowedHosts from "./src/link-monitor-hosts.mjs";\n' +
       config.replace(
         "        jetpackSocial,",
         "        jetpackSocial,\n" +
-          "        jetpackLinkMonitor,\n" +
-          '        { ...jetpackScopedLinkMonitor, entrypoint: "./.emdash/link-monitor-scoped.mjs", allowedHosts },',
+          "        jetpackLinkMonitorUnrestricted,\n" +
+          '        { ...jetpackLinkMonitor, entrypoint: "./.emdash/link-monitor.mjs", allowedHosts },',
       );
   }
   if (registryCoreVersion) {

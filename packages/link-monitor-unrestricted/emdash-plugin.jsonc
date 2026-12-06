@@ -1,7 +1,7 @@
 {
   "$schema": "../../node_modules/@emdash-cms/plugin-cli/schemas/emdash-plugin.schema.json",
 
-  "slug": "emdashjetpack-link-monitor-scoped",
+  "slug": "emdashjetpack-link-monitor-unrestricted",
   "publisher": "did:plc:ldzgvxqlbij5imfwfhbsxyou",
 
   "license": "MIT",
@@ -14,11 +14,16 @@
     },
   },
 
-  "name": "EmDash Jetpack Link Monitor (scoped)",
-  "description": "Link catalog and HTTP checks limited to declared allowedHosts (stricter trust contract than the unrestricted monitor).",
+  "name": "EmDash Jetpack Link Monitor Unrestricted",
+  "description": "Check links in published content and show editors what to fix. Uses unrestricted outbound network access.",
 
-  "capabilities": ["content:read", "content:revisions:read", "schema:read", "network:request"],
-  "allowedHosts": ["example.com", "other.test"],
+  "capabilities": [
+    "content:read",
+    "content:revisions:read",
+    "schema:read",
+    "network:request:unrestricted",
+  ],
+  "allowedHosts": [],
   "storage": {
     "report_links": { "indexes": ["group", "sortKey", "dueAt"] },
     "incoming_links": { "indexes": [["destination", "generation"]] },

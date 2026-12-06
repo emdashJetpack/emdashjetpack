@@ -1,0 +1,333 @@
+---
+import { Font } from "astro:assets";
+
+const repository = "https://github.com/emdashJetpack/emdashjetpack";
+const setup = `${repository}#add-jetpack-to-an-existing-site`;
+const registry = "https://plugins.emdashcms.com/plugins/@alexasomba.bsky.social/emdashjetpack";
+const issueTracker = `${repository}/issues/new/choose`;
+const title = "EmDash Jetpack";
+const tagline = "Modular tools for site owners";
+const description = "Capture leads with CRM, send newsletters, and connect DashCommerce subscriptions to member-only content on EmDash.";
+const canonical = new URL("/", Astro.url);
+const socialImage = new URL("/brand/social-preview.png?v=membership", canonical);
+
+const plugins = [
+	{ name: "CRM", path: "crm", description: "Capture leads from site forms and keep contact history and follow-up in EmDash.", featured: true },
+	{ name: "Newsletter", path: "newsletter", description: "Grow a double opt-in mailing list and send digests when you publish.", featured: true },
+	{ name: "DashCommerce integration", path: "memberships", description: "Use Jetpack Memberships to verify DashCommerce subscriptions and unlock member-only content.", featured: true },
+	{ name: "Core", path: "core", description: "Cookie-free pageviews, related posts, and internal link suggestions." },
+	{ name: "Link Monitor", path: "link-monitor", description: "Find broken links, redirects, and pages missing internal links." },
+	{ name: "AI", path: "ai", description: "Create translation drafts for your editors to review and publish." },
+	{ name: "Social", path: "social", description: "Queue posts for configured social destinations when you publish." },
+	{ name: "Astro companion", path: "astro", description: "Add the site-facing forms, analytics beacon, and membership components." },
+];
+---
+
+<!doctype html>
+<html lang="en" class="jetpack-project">
+	<head>
+		<meta charset="UTF-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>{title} — {tagline}</title>
+		<meta name="description" content={description} />
+		<link rel="canonical" href={canonical} />
+		<link rel="icon" type="image/png" href="/brand/avatar.png" />
+		<link rel="apple-touch-icon" href="/brand/avatar.png" />
+		<meta property="og:type" content="website" />
+		<meta property="og:site_name" content={title} />
+		<meta property="og:title" content={title} />
+		<meta property="og:description" content={description} />
+		<meta property="og:url" content={canonical} />
+		<meta property="og:image" content={socialImage} />
+		<meta property="og:image:width" content="1280" />
+		<meta property="og:image:height" content="640" />
+		<meta property="og:image:alt" content={`${title}. ${tagline}. CRM, Newsletter, Membership and more.`} />
+		<meta name="twitter:card" content="summary_large_image" />
+		<Font cssVariable="--font-body" preload />
+		<Font cssVariable="--font-mono" />
+	</head>
+	<body>
+		<a class="project-skip-link" href="#main">Skip to content</a>
+		<header class="project-header">
+			<div class="project-frame project-header__inner">
+				<a href="/" class="wordmark">
+					<img src="/brand/logo-light.svg" alt="EmDash Jetpack home" width="432" height="76" />
+				</a>
+				<nav aria-label="Main">
+					<a href="#plugins">Plugins</a>
+					<a href="#setup">Setup</a>
+					<a href={repository}>GitHub</a>
+				</nav>
+			</div>
+		</header>
+		<main id="main">
+			<section class="project-frame hero" aria-labelledby="headline">
+				<div class="hero__copy">
+					<p class="label">Plugins for EmDash CMS</p>
+					<h1 id="headline">{tagline}</h1>
+					<p class="hero__description">{description}</p>
+					<div class="actions">
+						<a class="button button--primary" href={registry}>Find Jetpack in EmDash</a>
+						<a class="button" href="#setup">Get started <span aria-hidden="true">↘</span></a>
+					</div>
+				</div>
+				<div class="hero__art" aria-hidden="true">
+					<img src="/brand/avatar.png" alt="" width="512" height="512" />
+				</div>
+			</section>
+			<section id="plugins" class="project-frame project-section" aria-labelledby="plugins-heading">
+				<h2 id="plugins-heading">Install what your site needs.</h2>
+				<ul class="plugin-grid">
+					{plugins.map(({ name, path, description: details, featured }) => (
+						<li class:list={[featured && "featured-plugin"]}>
+							<a href={`${repository}/tree/main/packages/${path}`}>
+								<article>
+									<h3>{name} <span aria-hidden="true">↗</span></h3>
+									<p>{details}</p>
+								</article>
+							</a>
+						</li>
+					))}
+				</ul>
+			</section>
+			<section id="setup" class="project-frame project-section" aria-labelledby="setup-heading">
+				<div class="setup">
+					<h2 id="setup-heading">Get started with Jetpack.</h2>
+					<p>Already running EmDash? Install Core and open Jetpack Setup in your admin. Starting a site? The Cloudflare starter bundles six Jetpack plugins and the Astro companion.</p>
+					<div class="actions">
+						<a class="button button--primary" href={setup}>Install on an existing site</a>
+						<a class="button" href={`${repository}#quick-start`}>Use the starter <span aria-hidden="true">↗</span></a>
+					</div>
+				</div>
+			</section>
+		</main>
+		<footer class="project-frame project-footer">
+			<a href="/" class="wordmark">
+				<img src="/brand/logo-light.svg" alt="EmDash Jetpack home" width="432" height="76" />
+			</a>
+			<a href={issueTracker}>Get help</a>
+		</footer>
+	</body>
+</html>
+
+<style>
+	:global(html.jetpack-project) {
+		background: #f8f7f2;
+		color: #18162d;
+	}
+	:global(html.jetpack-project body) {
+		margin: 0;
+		background: #f8f7f2;
+		color: #18162d;
+		font-family: var(--font-body, system-ui, sans-serif);
+		line-height: 1.55;
+	}
+	.project-frame {
+		width: min(100% - clamp(2.5rem, 8vw, 8rem), 76rem);
+		margin-inline: auto;
+	}
+	a {
+		color: inherit;
+	}
+	a:focus-visible {
+		outline: 2px solid #3025c7;
+		outline-offset: 4px;
+	}
+	.project-skip-link {
+		position: absolute;
+		inset: .5rem auto auto .5rem;
+		z-index: 1;
+		background: #fff;
+		padding: .5rem 1rem;
+	}
+	.project-skip-link:not(:focus) {
+		clip-path: inset(50%);
+		overflow: hidden;
+		width: 1px;
+		height: 1px;
+	}
+	.project-header {
+		border-block-end: 1px solid #d5d1e0;
+	}
+	.project-header__inner, .project-footer {
+		display: flex;
+		justify-content: space-between;
+		align-items: center;
+		flex-wrap: wrap;
+		gap: 1rem 2rem;
+		padding-block: 1.1rem;
+	}
+	nav {
+		display: flex;
+		flex-wrap: wrap;
+		gap: .55rem clamp(.9rem, 3vw, 2rem);
+		font-size: .95rem;
+		font-weight: 600;
+	}
+	nav a {
+		text-decoration-color: transparent;
+		text-underline-offset: .23em;
+	}
+	nav a:hover {
+		text-decoration-color: currentColor;
+	}
+	.wordmark img {
+		display: block;
+		width: clamp(11.25rem, 25vw, 15rem);
+		height: auto;
+	}
+	.hero {
+		display: grid;
+		grid-template-columns: minmax(0, 1.38fr) minmax(0, 1fr);
+		gap: clamp(1.5rem, 5vw, 5rem);
+		align-items: center;
+		padding-block: clamp(3rem, 8vw, 7rem);
+	}
+	.label {
+		margin: 0 0 1rem;
+		color: #3025c7;
+		font-family: var(--font-mono, monospace);
+		font-size: .78rem;
+		font-weight: 500;
+		letter-spacing: .08em;
+		text-transform: uppercase;
+	}
+	h1, h2, h3 {
+		line-height: 1.08;
+		margin: 0;
+	}
+	h1 {
+		font-size: clamp(3rem, 6.6vw, 6.65rem);
+		letter-spacing: -.065em;
+		text-wrap: balance;
+	}
+	h2 {
+		font-size: clamp(2rem, 4vw, 3.2rem);
+		letter-spacing: -.05em;
+		text-wrap: balance;
+	}
+	.hero__description {
+		max-width: 31rem;
+		margin-block: 1.3rem 1.65rem;
+		font-size: clamp(1.05rem, 2.1vw, 1.3rem);
+	}
+	.actions {
+		display: flex;
+		flex-wrap: wrap;
+		gap: .65rem;
+	}
+	.button {
+		padding: .65rem .95rem;
+		border: 1px solid #3025c7;
+		color: #3025c7;
+		font-weight: 600;
+		text-decoration: none;
+	}
+	.button:hover {
+		background: #e8e5fc;
+	}
+	.button--primary {
+		background: #3025c7;
+		color: #f8f7f2;
+	}
+	.button--primary:hover {
+		background: #18162d;
+	}
+	.hero__art {
+		display: grid;
+		place-items: center;
+		position: relative;
+		min-width: 0;
+		aspect-ratio: 1 / 1;
+		background: #3025c7;
+	}
+	.hero__art img {
+		width: 86%;
+		height: auto;
+	}
+	.hero__art::after {
+		position: absolute;
+		inset: 7%;
+		border: 1px solid rgb(248 247 242 / .45);
+		content: "";
+		pointer-events: none;
+	}
+	.project-section {
+		padding-block: clamp(2.5rem, 6vw, 4.5rem);
+		border-block-start: 1px solid #d5d1e0;
+	}
+	.plugin-grid {
+		display: grid;
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		margin: 1.75rem 0 0;
+		padding: 0;
+		gap: 1px;
+		list-style: none;
+		border: 1px solid #d5d1e0;
+		background: #d5d1e0;
+	}
+	.plugin-grid li {
+		background: #f8f7f2;
+	}
+	.plugin-grid .featured-plugin {
+		background: #d9d5fa;
+	}
+	.plugin-grid a {
+		display: block;
+		box-sizing: border-box;
+		height: 100%;
+		padding: 1.25rem;
+		text-decoration: none;
+	}
+	.plugin-grid a:focus-visible {
+		outline-offset: -4px;
+	}
+	.plugin-grid a:hover {
+		background: #efedf8;
+	}
+	.plugin-grid h3 {
+		display: flex;
+		justify-content: space-between;
+		align-items: baseline;
+		gap: .5rem;
+		font-size: 1.2rem;
+		letter-spacing: -.02em;
+	}
+	.plugin-grid span {
+		color: #3025c7;
+	}
+	.plugin-grid p, .setup p {
+		margin: .65rem 0 0;
+	}
+	.setup {
+		background: #d9d5fa;
+		padding: clamp(1.35rem, 5vw, 3rem);
+	}
+	.setup p {
+		max-width: 42rem;
+		margin-block-end: 1.1rem;
+	}
+	.project-footer {
+		border-block-start: 1px solid #d5d1e0;
+	}
+	@media (max-width: 47rem) {
+		.plugin-grid {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+		}
+		.hero {
+			grid-template-columns: minmax(0, 1fr);
+		}
+		.hero__art {
+			aspect-ratio: 5 / 3;
+			overflow: hidden;
+		}
+		.hero__art img {
+			width: min(65%, 19rem);
+		}
+	}
+	@media (max-width: 35rem) {
+		.plugin-grid {
+			grid-template-columns: minmax(0, 1fr);
+		}
+	}
+</style>

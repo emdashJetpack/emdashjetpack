@@ -10,14 +10,14 @@ afterEach(async () => {
 });
 
 describe("health route", () => {
-  it("returns scoped policy metadata", async () => {
+  it("returns ok", async () => {
     host = await createPluginTestHost();
     const result = await host.invokeRoute("health");
     expect(result).toMatchObject({
       ok: true,
-      pluginId: "emdashjetpack-link-monitor-scoped",
+      pluginId: "emdashjetpack-link-monitor-unrestricted",
       network: true,
-      networkPolicy: "allowlist",
+      networkPolicy: "unrestricted",
     });
   });
 });

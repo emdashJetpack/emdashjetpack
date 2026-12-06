@@ -29,4 +29,22 @@
   "triggers": {
     "crons": ["* * * * *"],
   },
+  "env": {
+    "project": {
+      "name": "emdashjetpack",
+      "workers_dev": true,
+      "preview_urls": false,
+      "vars": {
+        "JETPACK_PROJECT_SITE": true,
+        "JETPACK_CMS_ENABLED": true,
+      },
+      "d1_databases": [{ "binding": "DB", "database_name": "emdashjetpack-site" }],
+      "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "emdashjetpack-site-media" }],
+      "send_email": [{ "name": "EMAIL", "allowed_sender_addresses": ["noreply@asomba.com"] }],
+      "durable_objects": {
+        "bindings": [{ "name": "EMDASH_ROOMS", "class_name": "EmDashRoom" }],
+      },
+      "worker_loaders": [{ "binding": "LOADER" }],
+    },
+  },
 }

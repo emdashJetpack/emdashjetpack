@@ -35,6 +35,25 @@ pnpm --filter @emdashjetpack/starter deploy
 
 Configure an [EmDash email provider](https://docs.emdashcms.com/guides/email/) for production newsletter mail.
 
+## Deploy the EmDash Jetpack project website
+
+The `project` environment uses the starter's Astro and EmDash stack with the branded project homepage and its own D1 and R2 resources. The default starter serves the blog and the Jetpack demo at `/jetpack`.
+
+From the monorepo root, build the plugin packages before building the selected Cloudflare environment:
+
+```sh
+pnpm run build
+CLOUDFLARE_ENV=project pnpm --filter @emdashjetpack/starter build
+pnpm --filter @emdashjetpack/starter exec wrangler deploy --dry-run
+pnpm --filter @emdashjetpack/starter exec wrangler deploy
+```
+
+Wrangler prints the project's `workers.dev` URL. The public homepage uses the shared assets in [`public/brand`](public/brand/) for the logo, favicon, and social preview. The demo routes are disabled on the project Worker.
+
+Cloudflare Access protects `/_emdash` on the project hostname. The owner signs in with a one-time email code, and EmDash creates the first administrator from that verified identity. Before deploying to a fresh hostname or database, restrict the Access policy to the intended owner, set the `CF_ACCESS_AUDIENCE` Worker secret to the application’s audience tag, and verify that signed-out setup requests redirect to Access. Keep `JETPACK_CMS_ENABLED` off until the Access policy is in place. [EmDash authentication](https://docs.emdashcms.com/guides/authentication/#cloudflare-access) · [Workers Access](https://developers.cloudflare.com/workers/configuration/cloudflare-access/)
+
+Outgoing EmDash mail uses the project’s `EMAIL` binding and the verified sender `noreply@asomba.com`. The Cloudflare Access sign-in code is sent separately by Access. [EmDash email setup](https://docs.emdashcms.com/deployment/cloudflare/#email)
+
 ## Create a separate local site
 
 From the monorepo root, build the workspace, then scaffold into an **empty** directory **outside** the workspace:
@@ -71,7 +90,7 @@ Match `astro.config.mjs` in this package:
 2. `jetpackNewsletterPages()` from `@emdashjetpack/astro/integration` when using Newsletter.
 3. Enable `worker_loaders` in `wrangler.jsonc` when using sandboxed plugins.
 
-Link Monitor is optional; add its descriptor to `sandboxed` and pick unrestricted or allowlist-scoped packages as needed.
+Link Monitor is optional; add its descriptor to `sandboxed`. The standard Link Monitor uses a declared host allowlist. Choose Link Monitor Unrestricted only when content links to destinations that cannot be covered by a fixed allowlist.
 
 When upgrading an existing site, re-enable Core (and Link Monitor if used) in EmDash admin so published content backfills into plugin indexes.
 

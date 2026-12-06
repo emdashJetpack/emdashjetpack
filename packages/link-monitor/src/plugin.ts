@@ -1,6 +1,13 @@
 import { createLinkMonitorPlugin } from "./create-plugin.js";
-import { UNRESTRICTED_NETWORK_POLICY } from "./network-policy.js";
+import { SCOPED_ALLOWED_HOSTS } from "./allowed-hosts.js";
 
-const plugin = createLinkMonitorPlugin(UNRESTRICTED_NETWORK_POLICY);
+export function createAllowlistedLinkMonitor(allowedHosts: readonly string[]) {
+  if (allowedHosts.length === 0) {
+    throw new Error("Link Monitor requires at least one allowed hostname");
+  }
+  return createLinkMonitorPlugin({ mode: "allowlist", allowedHosts: [...allowedHosts] });
+}
+
+const plugin = createAllowlistedLinkMonitor(SCOPED_ALLOWED_HOSTS);
 
 export default plugin;

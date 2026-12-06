@@ -15,15 +15,10 @@
   },
 
   "name": "EmDash Jetpack Link Monitor",
-  "description": "Check links in published content and show editors what to fix. Uses unrestricted outbound network access.",
+  "description": "Check links in published content and show editors what to fix. HTTP checks are limited to declared allowedHosts.",
 
-  "capabilities": [
-    "content:read",
-    "content:revisions:read",
-    "schema:read",
-    "network:request:unrestricted",
-  ],
-  "allowedHosts": [],
+  "capabilities": ["content:read", "content:revisions:read", "schema:read", "network:request"],
+  "allowedHosts": ["example.com", "other.test"],
   "storage": {
     "report_links": { "indexes": ["group", "sortKey", "dueAt"] },
     "incoming_links": { "indexes": [["destination", "generation"]] },

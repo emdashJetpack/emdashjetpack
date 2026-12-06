@@ -13,7 +13,7 @@ on:
           - "@emdashjetpack/astro"
           - "@emdashjetpack/crm"
           - "@emdashjetpack/link-monitor"
-          - "@emdashjetpack/link-monitor-scoped"
+          - "@emdashjetpack/link-monitor-unrestricted"
           - "@emdashjetpack/memberships"
           - "@emdashjetpack/newsletter"
           - "@emdashjetpack/social"

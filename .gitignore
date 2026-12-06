@@ -160,3 +160,4 @@ vite.config.ts.timestamp-*
 .specify/
 .agents/skills/speckit*/
 .vitest/
+specs/

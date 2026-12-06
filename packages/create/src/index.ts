@@ -91,6 +91,7 @@ for (const [name, folder] of Object.entries(localPackages)) {
 
 const starterPaths = [
   "astro.config.mjs",
+  "public",
   "src",
   "README.md",
   ".gitignore",

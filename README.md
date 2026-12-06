@@ -1,8 +1,15 @@
-# EmDash Jetpack
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="packages/starter/public/brand/logo-dark.svg">
+    <img src="packages/starter/public/brand/logo-light.svg" alt="EmDash Jetpack" width="360">
+  </picture>
+</h1>
 
-Jetpack is a collection of sandboxed EmDash CMS plugins and Astro components for running a publication or content site. Add cookie-free analytics, capture leads, send newsletters, check broken links, or connect membership, translation, and social publishing workflows. Install the plugins your site needs.
+**Modular tools for site owners**
 
-[Quick start](#quick-start) · [Plugins](#plugins) · [Existing sites](#add-jetpack-to-an-existing-site) · [Install add-ons from npm](#install-add-ons-from-npm) · [Get help](#get-help)
+Jetpack is a collection of sandboxed EmDash CMS plugins and Astro components. Capture leads with CRM, send newsletters, and connect DashCommerce subscriptions to member-only content. Add cookie-free analytics, broken-link checks, translation, and social publishing as your site needs them.
+
+[Project website](https://emdashjetpack.gittech.workers.dev) · [Quick start](#quick-start) · [Plugins](#plugins) · [Existing sites](#add-jetpack-to-an-existing-site) · [Install add-ons from npm](#install-add-ons-from-npm) · [Get help](#get-help) · [Brand assets](branding/)
 
 ## Quick start
 
@@ -24,16 +31,16 @@ The starter includes Core, CRM, Newsletter, Memberships, AI, and Social. Configu
 
 ## Plugins
 
-| Plugin                                              | What it does                                                                                                |
-| --------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| [Core](packages/core)                               | Adds editor link suggestions, cookie-free pageviews, related posts, and Jetpack Setup.                      |
-| [CRM](packages/crm)                                 | Captures form submissions as contacts and records follow-up context.                                        |
-| [Newsletter](packages/newsletter)                   | Manages double opt-in subscriptions and queues optional publish digests through your site's email provider. |
-| [Link Monitor](packages/link-monitor)               | Reports broken links, internal redirects, and entries with no incoming links. Adds an SEO checklist.        |
-| [Scoped Link Monitor](packages/link-monitor-scoped) | Runs the same checks for hosts listed in the plugin manifest.                                               |
-| [Memberships](packages/memberships/README.md)       | Validates DashCommerce subscription access for member-only content.                                         |
-| [AI](packages/ai)                                   | Creates translation drafts with a configured model provider for editorial review.                           |
-| [Social](packages/social)                           | Queues delivery to configured social destinations when content is published.                                |
+| Plugin                                                          | What it does                                                                                                |
+| --------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| [Core](packages/core)                                           | Adds editor link suggestions, cookie-free pageviews, related posts, and Jetpack Setup.                      |
+| [CRM](packages/crm)                                             | Captures form submissions as contacts and records follow-up context.                                        |
+| [Newsletter](packages/newsletter)                               | Manages double opt-in subscriptions and queues optional publish digests through your site's email provider. |
+| [Link Monitor](packages/link-monitor)                           | Default allowlist-based checks for broken links, internal redirects, and entries with no incoming links.    |
+| [Link Monitor Unrestricted](packages/link-monitor-unrestricted) | Runs the same checks across external hosts when a fixed allowlist is impractical.                           |
+| [Memberships](packages/memberships/README.md)                   | Validates DashCommerce subscription access for member-only content.                                         |
+| [AI](packages/ai)                                               | Creates translation drafts with a configured model provider for editorial review.                           |
+| [Social](packages/social)                                       | Queues delivery to configured social destinations when content is published.                                |
 
 The [Astro companion](packages/astro) supplies site-facing components and integrations for analytics, forms, related posts, and membership access.
 
@@ -46,7 +53,7 @@ For a config-managed installation, run `npm install emdashjetpack` and add Core'
 ### Install add-ons from npm
 
 1. Enable a sandbox runner for your site and choose the add-ons you need. Use one installation method per add-on and choose one Link Monitor variant. [EmDash sandbox setup](https://docs.emdashcms.com/deployment/plugin-sandbox/)
-2. Run the install command in your Astro project. Import each selected package's default descriptor in `astro.config.mjs` and append it to `sandboxed` in your existing EmDash integration. Scoped Link Monitor uses the custom entry listed below.
+2. Run the install command in your Astro project. Import each selected package's default descriptor in `astro.config.mjs` and append it to `sandboxed` in your existing EmDash integration. Link Monitor uses the custom entry listed below when you need site-specific allowed hosts.
 3. Restart the dev server or rebuild and redeploy. Check that the add-on is active in **Plugins** in EmDash Admin, then follow its setup step.
 
 For example, to register CRM:
@@ -64,8 +71,8 @@ emdash({
 | ------------------- | ------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | CRM                 | `npm install @emdashjetpack/crm`                 | Add `LeadCaptureForm.astro` from the Astro companion to a page and submit a test lead.                                                                                                                                                                                                                   |
 | Newsletter          | `npm install @emdashjetpack/newsletter`          | Configure EmDash email, add `NewsletterForm.astro`, and register `@emdashjetpack/astro/integration` in Astro's `integrations` array. Sign up and follow the confirmation link. [Email setup](https://docs.emdashcms.com/guides/email/)                                                                   |
-| Link Monitor        | `npm install @emdashjetpack/link-monitor`        | Review its unrestricted outbound network permission. Publish a post with links, then open **Link Monitor** to review the results after the scheduled checks run.                                                                                                                                         |
-| Scoped Link Monitor | `npm install @emdashjetpack/link-monitor-scoped` | Set the allowed hosts and build the sandbox entry. Register the descriptor with the generated `entrypoint` and the same `allowedHosts`. Include your site's hostname to check relative links. [Scoped setup](packages/link-monitor-scoped/README.md#configure-an-npm-installation)                       |
+| Link Monitor        | `npm install @emdashjetpack/link-monitor`        | Set the allowed hosts and build the sandbox entry. Register the descriptor with the generated `entrypoint` and the same `allowedHosts`. Include your site's hostname to check relative links. [Allowlist setup](packages/link-monitor/README.md#configure-an-npm-installation)                         |
+| Link Monitor Unrestricted | `npm install @emdashjetpack/link-monitor-unrestricted` | Review its unrestricted outbound network permission. Publish a post with links, then open **Link Monitor** to review the results after the scheduled checks run.                                                                                                                          |
 | Memberships         | `npm install @emdashjetpack/memberships`         | Set up a compatible DashCommerce subscription provider on the same site, register `@emdashjetpack/astro/integration-membership` in Astro's `integrations` array, and wrap protected content with `PaywallGate.astro`. Test with a subscription token. [Membership setup](packages/memberships/README.md) |
 | AI                  | `npm install @emdashjetpack/ai`                  | In **Editorial AI**, enable translation and select a provider and configured target locale. Set provider credentials in the plugin's secret settings, then use **Create translated draft** on a saved post or page. [Provider settings](packages/ai/README.md)                                           |
 | Social              | `npm install @emdashjetpack/social`              | In **Social**, enable delivery and add a named HTTPS webhook destination. Publish a test post and confirm delivery under **Recent deliveries** after the scheduler runs.                                                                                                                                 |

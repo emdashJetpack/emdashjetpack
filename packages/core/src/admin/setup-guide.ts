@@ -12,15 +12,15 @@ const ADD_ONS = [
       "Install @emdashjetpack/astro, add LeadCaptureForm.astro to a page, and submit a test lead.",
   },
   {
-    name: "Scoped Link Monitor",
-    package: "link-monitor-scoped",
-    npmGuide: "packages/link-monitor-scoped/README.md#configure-an-npm-installation",
+    name: "Link Monitor",
+    package: "link-monitor",
+    npmGuide: "packages/link-monitor/README.md#configure-an-npm-installation",
     setup:
       "Set the allowed hosts and build the custom sandbox entry. Register the descriptor with the generated entrypoint and the same allowedHosts list. Include your publication hostname to check relative links.",
   },
   {
-    name: "Link Monitor",
-    package: "link-monitor",
+    name: "Link Monitor Unrestricted",
+    package: "link-monitor-unrestricted",
     setup:
       "Review unrestricted outbound network access. Publish a post with links, then open Link Monitor to review the results after the scheduled checks run.",
   },
@@ -102,7 +102,7 @@ export function setupGuide(siteOrigin: string) {
       return [
         addOn,
         blocks.actions([
-          elements.link("Configure the scoped npm install", {
+          elements.link("Configure the allowlisted npm install", {
             kind: "external",
             url: `${REPOSITORY}/blob/main/${npmGuide}`,
           }),
