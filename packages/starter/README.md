@@ -74,3 +74,15 @@ Match `astro.config.mjs` in this package:
 Link Monitor is optional; add its descriptor to `sandboxed` and pick unrestricted or allowlist-scoped packages as needed.
 
 When upgrading an existing site, re-enable Core (and Link Monitor if used) in EmDash admin so published content backfills into plugin indexes.
+
+## Check SEO after importing from WordPress
+
+Use the [EmDash Exporter](https://docs.emdashcms.com/migration/from-wordpress/#connect-the-emdash-exporter) with the SEO import fields enabled. The starter uses the imported Rank Math SEO title and description as defaults for posts and pages. Values you set in EmDash’s SEO panel take precedence. The exporter copies saved text, including Rank Math variables such as `%title%`. Replace variable-based values with the intended text in the EmDash SEO panel before cutover.
+
+Before switching traffic to the starter:
+
+1. Check the site URL in EmDash settings and compare the old and new public URLs for important posts and pages.
+2. Add permanent redirects in EmDash for old paths that moved. Open each old URL and confirm it reaches the intended entry with a single redirect.
+3. Inspect the destination’s page source and confirm its title, description and canonical URL. Check that the sitemap lists the intended public URLs.
+
+The [EmDash SEO guide](https://docs.emdashcms.com/guides/seo/#redirects-and-the-404-log) describes how redirect rules and the 404 log work.

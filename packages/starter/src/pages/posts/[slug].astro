@@ -17,6 +17,7 @@ import PostCard from "../../components/PostCard.astro";
 import { formatDate } from "../../utils/locale";
 import { getReadingTime } from "../../utils/reading-time";
 import { resolveBlogSiteIdentity } from "../../utils/site-identity";
+import { importedSeoDefaults } from "../../utils/imported-seo";
 import "../../styles/prose.css";
 
 const slug = decodeSlug(Astro.params.slug);
@@ -55,12 +56,17 @@ function getImageUrl(img: unknown): string | undefined {
 	return undefined;
 }
 const featuredImageUrl = getImageUrl(post.data.featured_image);
-const { siteTitle } = resolveBlogSiteIdentity(await getSiteSettings());
+const settings = await getSiteSettings();
+const { siteTitle } = resolveBlogSiteIdentity(settings);
 
 // Generate SEO meta from content
 const seo = getSeoMeta(post, {
+	...importedSeoDefaults(post.data),
 	siteTitle,
-	siteUrl: Astro.url.origin,
+	siteUrl: settings.url && URL.canParse(settings.url)
+		? new URL(settings.url).origin
+		: Astro.url.origin,
+	titleSeparator: settings.seo?.titleSeparator,
 	path: Astro.url.pathname.replace(/\/$/, ""),
 	defaultOgImage: featuredImageUrl,
 });

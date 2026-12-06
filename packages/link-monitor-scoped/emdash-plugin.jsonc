@@ -12,10 +12,14 @@
   "name": "EmDash Jetpack Link Monitor (scoped)",
   "description": "Link catalog and HTTP checks limited to declared allowedHosts (stricter trust contract than the unrestricted monitor).",
 
-  "capabilities": ["content:read", "schema:read", "network:request"],
+  "capabilities": ["content:read", "content:revisions:read", "schema:read", "network:request"],
   "allowedHosts": ["example.com", "other.test"],
-  "storage": { "report_links": { "indexes": ["group", "sortKey", "dueAt"] } },
+  "storage": {
+    "report_links": { "indexes": ["group", "sortKey", "dueAt"] },
+    "incoming_links": { "indexes": [["destination", "generation"]] },
+  },
   "admin": {
+    "editorPanels": [{ "id": "seo-checklist", "title": "SEO checklist", "route": "seo-checklist" }],
     "pages": [{ "path": "/link-monitor", "label": "Link Monitor", "icon": "link" }],
   },
 }

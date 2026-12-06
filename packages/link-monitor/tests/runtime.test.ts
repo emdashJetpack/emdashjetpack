@@ -67,6 +67,7 @@ describe("link catalog", () => {
       ({ name }) => name === "backfill-links",
     );
     expect(task).toBeDefined();
+    await host.http.respond("https://example.com/docs", new Response(null, { status: 200 }));
     host.scheduled.setTime(new Date(Date.now() + 6 * 60_000));
     await host.scheduled.run();
     await host.waitForDeferredTasks();
@@ -277,4 +278,305 @@ it("paginates indexed issues and refreshes a published URL across scheduled tick
     scheduledAt: new Date(clock + 100 * 60 * 60_000).toISOString(),
   });
   expect(runtime.http.requests()).toHaveLength(before);
+});
+
+describe("internal links and SEO checklist", () => {
+  it("backfills relative links, reports redirects and finds entries without incoming links", async () => {
+    host = await createPluginRuntimeTestHost({
+      site: { url: "https://example.com", trailingSlash: "never" },
+    });
+    await host.actions.plugin.activate();
+    await host.fixtures.collection({
+      slug: "posts",
+      label: "Posts",
+      urlPattern: "/posts/{slug}",
+      fields: [{ slug: "body", label: "Body", type: "portableText" }],
+    });
+    const site = "https://example.com";
+    const source = await host.fixtures.content("posts", {
+      slug: "source",
+      status: "published",
+      publishedAt: new Date().toISOString(),
+      data: {
+        body: [
+          {
+            _type: "block",
+            markDefs: [
+              { _type: "link", _key: "direct", href: "./destination?from=source#details" },
+              { _type: "link", _key: "moved", href: "/old" },
+              { _type: "link", _key: "missing", href: "../missing#top" },
+              { _type: "link", _key: "local", href: "#local" },
+              { _type: "link", _key: "email", href: "mailto:editor@example.com" },
+            ],
+            children: [
+              {
+                _type: "span",
+                text: "Links",
+                marks: ["direct", "moved", "missing", "local", "email"],
+              },
+            ],
+          },
+        ],
+      },
+    });
+    const destination = await host.fixtures.content("posts", {
+      slug: "destination",
+      status: "published",
+      publishedAt: new Date().toISOString(),
+      data: {},
+    });
+    const orphan = await host.fixtures.content("posts", {
+      slug: "lonely",
+      status: "published",
+      publishedAt: new Date().toISOString(),
+      data: {
+        body: [
+          {
+            _type: "block",
+            markDefs: [{ _key: "self", _type: "link", href: "/posts/lonely" }],
+            children: [{ _type: "span", text: "Self link", marks: ["self"] }],
+          },
+        ],
+      },
+    });
+    await host.http.respond(
+      site + "/posts/destination?from=source",
+      new Response(null, { status: 200 }),
+    );
+    await host.http.respond(
+      site + "/old",
+      new Response(null, { status: 301, headers: { Location: "/posts/destination" } }),
+    );
+    await host.http.respond(site + "/posts/destination", new Response(null, { status: 200 }));
+    await host.http.respond(site + "/missing", new Response(null, { status: 404 }));
+    await host.http.respond(site + "/posts/lonely", new Response(null, { status: 200 }));
+    await host.transport.invokeHook("cron", {
+      name: "check-links",
+      scheduledAt: new Date().toISOString(),
+    });
+
+    expect(
+      await host.transport.invokeRoute(
+        "catalog",
+        { collection: "posts", id: source.id },
+        { method: "GET" },
+      ),
+    ).toEqual({
+      urls: [site + "/posts/destination?from=source", site + "/old", site + "/missing"],
+    });
+    const report = await host.admin.loadPage("/link-monitor");
+    expect(JSON.stringify(report.blocks)).toContain("Internal redirects");
+    const details = await host.admin.act("/link-monitor", "entries", {
+      value: { url: site + "/old" },
+    });
+    expect(JSON.stringify(details.blocks)).toContain(source.id);
+    expect(JSON.stringify(details.blocks)).toContain(
+      "Redirects to https://example.com/posts/destination",
+    );
+
+    const orphans = await host.admin.act("/link-monitor", "orphans");
+    expect(JSON.stringify(orphans.blocks)).toContain(orphan.id);
+    expect(JSON.stringify(orphans.blocks)).not.toContain(destination.id);
+
+    await host.actions.content.unpublish("posts", source.id);
+    await host.waitForDeferredTasks();
+    const updated = await host.admin.act("/link-monitor", "orphans");
+    expect(JSON.stringify(updated.blocks)).toContain(destination.id);
+    expect(JSON.stringify(updated.blocks)).not.toContain(source.id);
+  });
+
+  it("rebuilds incoming links on origin changes and reactivation", async () => {
+    const firstSite = "https://first.example";
+    const nextSite = "https://next.example";
+    host = await createPluginRuntimeTestHost({ site: { url: firstSite } });
+    await host.actions.plugin.activate();
+    await host.fixtures.collection({
+      slug: "posts",
+      label: "Posts",
+      urlPattern: "/posts/{slug}",
+      fields: [{ slug: "body", label: "Body", type: "portableText" }],
+    });
+    const source = await host.fixtures.content("posts", {
+      slug: "with-link",
+      status: "published",
+      publishedAt: new Date().toISOString(),
+      data: {
+        body: [
+          {
+            _type: "block",
+            markDefs: [{ _type: "link", _key: "target", href: "./destination" }],
+            children: [{ _type: "span", text: "Open destination", marks: ["target"] }],
+          },
+        ],
+      },
+    });
+    const target = await host.fixtures.content("posts", {
+      slug: "destination",
+      status: "published",
+      publishedAt: new Date().toISOString(),
+      data: {},
+    });
+    const backfill = () =>
+      host!.transport.invokeHook("cron", {
+        name: "backfill-links",
+        scheduledAt: new Date().toISOString(),
+      });
+    const incoming = async () => JSON.stringify(await host!.inspect.storage.list("incoming_links"));
+    const orphanReport = async () =>
+      JSON.stringify((await host!.admin.act("/link-monitor", "orphans")).blocks);
+
+    await backfill();
+    expect(await incoming()).toContain(firstSite + "/posts/destination");
+    expect(await orphanReport()).not.toContain(target.id);
+    await host.fixtures.site({ url: nextSite });
+    await host.restart();
+    await backfill();
+    const moved = await incoming();
+    expect(moved).toContain(nextSite + "/posts/destination");
+    expect(moved).not.toContain(firstSite);
+    expect(await orphanReport()).not.toContain(target.id);
+
+    await host.actions.plugin.deactivate();
+    const unpublished = await host.actions.content.unpublish("posts", source.id);
+    expect(unpublished.success).toBe(true);
+    await host.waitForDeferredTasks();
+    await host.actions.plugin.activate();
+    await backfill();
+    expect(await orphanReport()).toContain(target.id);
+    expect(await orphanReport()).not.toContain(source.id);
+  });
+
+  it("starts a new scan when reactivated during a paginated backfill", async () => {
+    host = await createPluginRuntimeTestHost({ site: { url: "https://example.com" } });
+    await host.actions.plugin.activate();
+    await host.fixtures.collection({
+      slug: "posts",
+      label: "Posts",
+      urlPattern: "/posts/{slug}",
+      fields: [{ slug: "body", label: "Body", type: "portableText" }],
+    });
+    const date = new Date().toISOString();
+    const target = await host.fixtures.content("posts", {
+      slug: "earliest",
+      status: "published",
+      publishedAt: date,
+      data: {},
+    });
+    for (let index = 0; index < 5; index++) {
+      await host.fixtures.content("posts", {
+        slug: `source-${index}`,
+        status: "published",
+        publishedAt: date,
+        data: {
+          body: [
+            {
+              _type: "block",
+              markDefs: [{ _type: "link", _key: "target", href: "./earliest" }],
+              children: [{ _type: "span", text: "Open destination", marks: ["target"] }],
+            },
+          ],
+        },
+      });
+    }
+    const backfill = () =>
+      host!.transport.invokeHook("cron", {
+        name: "backfill-links",
+        scheduledAt: new Date().toISOString(),
+      });
+    const incomingRows = () => host!.inspect.storage.list("incoming_links");
+
+    await backfill();
+    const interruptedRows = await incomingRows();
+    expect(interruptedRows.length).toBeGreaterThan(0);
+    expect(interruptedRows.length).toBeLessThan(5);
+    const previousGenerations = interruptedRows.map(
+      ({ data }) => (data as { generation: string }).generation,
+    );
+
+    await host.actions.plugin.deactivate();
+    await host.actions.plugin.activate();
+    await backfill();
+    await backfill();
+    const completedRows = await incomingRows();
+    expect(completedRows).toHaveLength(5);
+    for (const { data } of completedRows) {
+      expect(previousGenerations).not.toContain((data as { generation: string }).generation);
+    }
+    const orphans = await host.admin.act("/link-monitor", "orphans");
+    expect(JSON.stringify(orphans.blocks)).not.toContain(target.id);
+  });
+
+  it("shows saved-entry description, image and known link findings in the editor", async () => {
+    host = await createPluginRuntimeTestHost({ site: { url: "https://example.com" } });
+    await host.actions.plugin.activate();
+    await host.fixtures.collection({
+      slug: "posts",
+      label: "Posts",
+      supports: ["seo", "revisions"],
+      fields: [
+        { slug: "title", label: "Title", type: "string" },
+        { slug: "excerpt", label: "Excerpt", type: "text" },
+        { slug: "body", label: "Body", type: "portableText" },
+      ],
+    });
+    const badUrl = "https://example.com/posts/broken";
+    const entry = await host.fixtures.content("posts", {
+      slug: "review",
+      status: "published",
+      publishedAt: new Date().toISOString(),
+      data: {
+        excerpt: "Duplicate summary",
+        body: [
+          { _type: "block", children: [{ _type: "span", text: badUrl }] },
+          { _type: "image", src: "https://example.com/photo.jpg" },
+          { _type: "image", src: "https://example.com/decorative.jpg", alt: "" },
+        ],
+      },
+    });
+    const duplicate = await host.fixtures.content("posts", {
+      slug: "duplicate",
+      status: "published",
+      publishedAt: new Date().toISOString(),
+      data: { title: "Duplicate post", excerpt: "Duplicate summary" },
+    });
+    const draft = await host.fixtures.content("posts", {
+      slug: "draft",
+      status: "draft",
+      data: {
+        body: [
+          {
+            _type: "block",
+            markDefs: [{ _type: "link", _key: "relative", href: "./broken" }],
+            children: [{ _type: "span", text: "Broken link in draft", marks: ["relative"] }],
+          },
+        ],
+      },
+    });
+    await host.http.respond(badUrl, new Response(null, { status: 410 }));
+    await host.http.respond("https://example.com/photo.jpg", new Response(null, { status: 200 }));
+    await host.http.respond(
+      "https://example.com/decorative.jpg",
+      new Response(null, { status: 200 }),
+    );
+    await host.transport.invokeHook("cron", {
+      name: "check-links",
+      scheduledAt: new Date().toISOString(),
+    });
+
+    const review = await host.admin.loadEditorPanel("seo-checklist", "posts", entry.id);
+    expect(JSON.stringify(review.blocks)).toContain(duplicate.id);
+    expect(JSON.stringify(review.blocks)).toContain("block 2 in body");
+    expect(JSON.stringify(review.blocks)).not.toContain("block 3 in body");
+    expect(JSON.stringify(review.blocks)).toContain("HTTP 410");
+    const staged = await host.actions.content.update("posts", entry.id, {
+      data: { excerpt: "Updated summary ready for review", body: [] },
+    });
+    expect(staged.success).toBe(true);
+    const stagedReview = await host.admin.loadEditorPanel("seo-checklist", "posts", entry.id);
+    expect(JSON.stringify(stagedReview.blocks)).not.toContain(duplicate.id);
+    expect(JSON.stringify(stagedReview.blocks)).not.toContain("HTTP 410");
+    const empty = await host.admin.loadEditorPanel("seo-checklist", "posts", draft.id);
+    expect(JSON.stringify(empty.blocks)).toContain("Add a description");
+    expect(JSON.stringify(empty.blocks)).toContain("HTTP 410");
+  });
 });

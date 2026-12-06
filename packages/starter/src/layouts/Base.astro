@@ -55,10 +55,12 @@ if (Astro.cache?.enabled) {
 const { siteTitle, siteTagline, siteLogo } = resolveBlogSiteIdentity(
 	settingsResult.data,
 );
+const configuredSeparator = settingsResult.data.seo?.titleSeparator;
 const titleIncludesSiteName =
 	title === siteTitle ||
 	title.endsWith(` | ${siteTitle}`) ||
-	title.endsWith(` — ${siteTitle}`);
+	title.endsWith(` — ${siteTitle}`) ||
+	Boolean(configuredSeparator && title.endsWith(`${configuredSeparator}${siteTitle}`));
 const fullTitle = titleIncludesSiteName ? title : `${title} — ${siteTitle}`;
 
 const menu = menuResult.data;

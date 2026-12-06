@@ -29,7 +29,7 @@ The starter includes Core, CRM, Newsletter, Memberships, AI, and Social. Configu
 | [Core](packages/core)                               | Records daily pageview counts without cookies and recommends related posts.                                 |
 | [CRM](packages/crm)                                 | Captures form submissions as contacts and records follow-up context.                                        |
 | [Newsletter](packages/newsletter)                   | Manages double opt-in subscriptions and queues optional publish digests through your site's email provider. |
-| [Link Monitor](packages/link-monitor)               | Finds outbound links in published content, checks them on a schedule, and shows which entries need fixing.  |
+| [Link Monitor](packages/link-monitor)               | Reports broken links, internal redirects, and entries with no incoming links. Adds an SEO checklist.        |
 | [Scoped Link Monitor](packages/link-monitor-scoped) | Runs the same checks for hosts listed in the plugin manifest.                                               |
 | [Memberships](packages/memberships/README.md)       | Validates DashCommerce subscription access for member-only content.                                         |
 | [AI](packages/ai)                                   | Creates translation drafts with a configured model provider for editorial review.                           |

@@ -151,6 +151,88 @@ async function verifyRelatedPosts(origin, headers) {
   assert.doesNotMatch(fallbackPage, /Taxonomy-ranked fixture/);
 }
 
+async function verifyMigratedSeo(origin, headers) {
+  const settingsPath = "/_emdash/api/settings";
+  const settings = await postJson(
+    origin,
+    settingsPath,
+    { url: origin + "/blog", seo: { titleSeparator: " · " } },
+    { headers },
+  );
+  for (const collection of ["posts", "pages"]) {
+    // The live exporter writes regular fields with this shape.
+    await postJson(
+      origin,
+      "/_emdash/api/import/wordpress/prepare",
+      {
+        postTypes: [
+          {
+            name: collection === "posts" ? "post" : "page",
+            collection,
+            fields: [
+              { slug: "seo_title", label: "SEO Title", type: "string", required: false },
+              { slug: "seo_description", label: "SEO Description", type: "text", required: false },
+            ],
+          },
+        ],
+      },
+      { headers },
+    );
+    const slug = "migrated-entry";
+    const fallback = collection === "posts";
+    const created = await postJson(
+      origin,
+      `/_emdash/api/content/${collection}`,
+      {
+        slug,
+        data: {
+          title: "WordPress article",
+          seo_title: "Rank Math title",
+          seo_description: "Rank Math description",
+        },
+        ...(fallback
+          ? {}
+          : { seo: { title: "Native SEO title", description: "Native SEO description" } }),
+      },
+      { headers, status: 201 },
+    );
+    await postJson(
+      origin,
+      `/_emdash/api/content/${collection}/${created.item.id}/publish`,
+      {},
+      { headers },
+    );
+    assert.equal(created.item.slug, slug);
+    const destination = `/${collection}/${slug}`;
+    if (fallback) {
+      const oldPath = "/2022/12/migrated-entry";
+      await postJson(
+        origin,
+        "/_emdash/api/redirects",
+        { source: oldPath, destination, type: 301 },
+        { headers, status: 201 },
+      );
+      const redirected = await request(origin, oldPath);
+      assert.equal(redirected.status, 301);
+      assert.equal(new URL(redirected.headers.get("Location"), origin).pathname, destination);
+    }
+    const entry = await request(origin, destination);
+    assert.equal(entry.status, 200);
+    const html = await entry.text();
+    const title = fallback ? "Rank Math title" : "Native SEO title";
+    const description = fallback ? "Rank Math description" : "Native SEO description";
+    assert.ok(html.includes(`<title>${title} · ${settings.title}</title>`));
+    assert.ok(html.includes(`name="description" content="${description}"`));
+    assert.ok(html.includes(`rel="canonical" href="${origin}${destination}"`));
+  }
+  await postJson(
+    origin,
+    settingsPath,
+    { url: origin, seo: { titleSeparator: " | " } },
+    { headers },
+  );
+}
+
 function runLocalSql(sql) {
   const output = execFileSync(
     "pnpm",
@@ -456,10 +538,12 @@ try {
     }),
     { ok: false, error: "list_mismatch" },
   );
-  await verifyRelatedPosts(origin, { Cookie: cookie, "X-EmDash-Request": "1" });
+  const adminHeaders = { Cookie: cookie, "X-EmDash-Request": "1" };
+  await verifyRelatedPosts(origin, adminHeaders);
+  await verifyMigratedSeo(origin, adminHeaders);
   await verifyMembership(origin);
   console.log(
-    "Starter smoke passed: real HTTP checks for analytics, leads, newsletter confirmation, related posts, and membership.",
+    "Starter smoke passed: real HTTP checks for analytics, leads, newsletter confirmation, related posts, migrated SEO and redirects, and membership.",
   );
 } catch (error) {
   console.error(log.replace(/token=[a-f0-9]+/gi, "token=[redacted]"));

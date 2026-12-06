@@ -10,12 +10,21 @@
   "repo": "https://github.com/emdashJetpack/emdashjetpack",
 
   "name": "EmDash Jetpack Link Monitor",
-  "description": "Catalog outbound links from published content and run scheduled HTTP health checks (declares unrestricted outbound network access).",
+  "description": "Check links in published content and show editors what to fix. Uses unrestricted outbound network access.",
 
-  "capabilities": ["content:read", "schema:read", "network:request:unrestricted"],
+  "capabilities": [
+    "content:read",
+    "content:revisions:read",
+    "schema:read",
+    "network:request:unrestricted",
+  ],
   "allowedHosts": [],
-  "storage": { "report_links": { "indexes": ["group", "sortKey", "dueAt"] } },
+  "storage": {
+    "report_links": { "indexes": ["group", "sortKey", "dueAt"] },
+    "incoming_links": { "indexes": [["destination", "generation"]] },
+  },
   "admin": {
+    "editorPanels": [{ "id": "seo-checklist", "title": "SEO checklist", "route": "seo-checklist" }],
     "pages": [{ "path": "/link-monitor", "label": "Link Monitor", "icon": "link" }],
   },
 }
