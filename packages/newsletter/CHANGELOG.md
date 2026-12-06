@@ -1,5 +1,13 @@
 # @emdashjetpack/newsletter
 
+## 0.5.2
+
+### Patch Changes
+
+- [#43](https://github.com/emdashJetpack/emdashjetpack/pull/43) [`01ac14a`](https://github.com/emdashJetpack/emdashjetpack/commit/01ac14a8dcd169aa7f14a660e8e084907d9167fc) Thanks [@alexasomba](https://github.com/alexasomba)! - Explain Newsletter setup, subscriber storage, and test delivery in the package guide and registry profile.
+
+- [#41](https://github.com/emdashJetpack/emdashjetpack/pull/41) [`24e3042`](https://github.com/emdashJetpack/emdashjetpack/commit/24e304271157351eff5c5b40033c94b0891e5b2d) Thanks [@alexasomba](https://github.com/alexasomba)! - Show the EmDash Jetpack brand icon in plugin registry listings.
+
 ## 0.5.1
 
 ### Patch Changes
