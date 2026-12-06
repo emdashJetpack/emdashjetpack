@@ -10,11 +10,11 @@ step() {
 	printf '\n==> %s\n' "$1"
 }
 
-step "shared build"
-pnpm --filter @emdashjetpack/shared build
-
 step "validate plugin manifests"
 pnpm run validate
+
+step "build workspace for Astro and starter checks"
+pnpm run build
 
 step "typecheck"
 pnpm run typecheck
@@ -24,9 +24,6 @@ pnpm run test
 
 step "validate registry bundles"
 pnpm run validate:bundles
-
-step "build plugins and tooling"
-pnpm run build
 
 step "smoke test generated starter"
 pnpm run test:starter

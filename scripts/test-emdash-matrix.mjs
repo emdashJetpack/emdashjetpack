@@ -14,6 +14,7 @@ import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { pluginPackages } from "./plugin-packages.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const manifest = JSON.parse(readFileSync(join(root, "compatibility/emdash-versions.json"), "utf8"));
@@ -73,7 +74,12 @@ function updateManifest(path, update) {
 
 function runProfile(dir, profile) {
   const { id, emdash, pluginCli, pluginTest, blocks } = profile;
-  const blockKitPlugins = ["core", "link-monitor", "link-monitor-scoped", "newsletter"];
+  const blockKitPlugins = pluginPackages(dir)
+    .filter(({ dir: packageDir }) => {
+      const pkg = JSON.parse(readFileSync(join(packageDir, "package.json"), "utf8"));
+      return Boolean(pkg.dependencies?.["@emdash-cms/blocks"]);
+    })
+    .map(({ folder }) => folder);
   console.log(`\n==> ${id} (EmDash ${emdash})`);
   updateManifest(join(dir, "package.json"), (pkg) => {
     Object.assign(pkg.devDependencies, {

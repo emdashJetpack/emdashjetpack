@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { once } from "node:events";
-import { mkdtempSync, readFileSync, realpathSync, renameSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, realpathSync, rmSync } from "node:fs";
 import { createRequire } from "node:module";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
@@ -11,8 +11,8 @@ import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const scratch = mkdtempSync(join(tmpdir(), "jetpack-starter-smoke-"));
-const generated = join(scratch, "generated");
-const site = join(scratch, "relocated");
+const archive = join(scratch, "starter.tar.gz");
+const site = join(scratch, "emdashjetpack-starter");
 const leadEmail = "lead@example.test";
 const subscriberEmail = "reader@example.test";
 const newsletterPath = "/_emdash/api/plugins/emdashjetpack-newsletter";
@@ -41,10 +41,22 @@ async function waitFor(condition, description, timeoutMs = 45_000) {
   throw new Error(`Timed out waiting for ${description}`);
 }
 
-function request(origin, path, options = {}) {
+async function request(origin, path, options = {}) {
   const url = new URL(path, origin);
   assert.equal(url.origin, origin);
-  return fetch(url, { redirect: "manual", signal: AbortSignal.timeout(20_000), ...options });
+  const headers = new Headers(options.headers);
+  // The local dev server can close idle sockets while Wrangler reads the database.
+  headers.set("Connection", "close");
+  try {
+    return await fetch(url, {
+      redirect: "manual",
+      signal: AbortSignal.timeout(60_000),
+      ...options,
+      headers,
+    });
+  } catch (error) {
+    throw new Error(`${options.method ?? "GET"} ${url.pathname} failed`, { cause: error });
+  }
 }
 
 async function postJson(origin, path, data) {
@@ -108,21 +120,20 @@ async function stopServer() {
 }
 
 try {
-  execFileSync(
-    process.execPath,
-    [join(root, "packages/create/dist/index.js"), "--portable", generated],
-    {
-      cwd: root,
-      stdio: "inherit",
-    },
-  );
-  renameSync(generated, site);
-  execFileSync("pnpm", ["install", "--no-frozen-lockfile"], { cwd: site, stdio: "inherit" });
+  execFileSync(process.execPath, [join(root, "scripts/pack-starter.mjs"), archive], {
+    cwd: root,
+    stdio: "inherit",
+  });
+  execFileSync("tar", ["-xzf", archive, "-C", scratch], { stdio: "inherit" });
+  execFileSync("pnpm", ["install", "--frozen-lockfile"], { cwd: site, stdio: "inherit" });
 
   const dependencies = [
     "emdashjetpack",
     "@emdashjetpack/crm",
     "@emdashjetpack/newsletter",
+    "@emdashjetpack/memberships",
+    "@emdashjetpack/ai",
+    "@emdashjetpack/social",
     "@emdashjetpack/astro/integration",
   ];
   const resolved = JSON.parse(
@@ -182,7 +193,7 @@ try {
         const response = await request(origin, "/_emdash/api/health");
         return response.ok;
       } catch (error) {
-        if (error instanceof TypeError || error.name === "TimeoutError") return false;
+        if (error.cause instanceof TypeError || error.cause?.name === "TimeoutError") return false;
         throw error;
       }
     },
@@ -248,7 +259,7 @@ try {
   assert.match(await complete.text(), /Your subscription is confirmed/);
   assert.deepEqual(localState(), { views: 1, stage: "lead", subscription: "confirmed" });
   console.log(
-    "Starter smoke passed: relocated scaffold, real HTTP routes, and persisted analytics, lead, and confirmed subscriber.",
+    "Starter smoke passed: relocated portable archive, real HTTP routes, and persisted analytics, lead, and confirmed subscriber.",
   );
 } catch (error) {
   console.error(log.replace(/token=[a-f0-9]+/gi, "token=[redacted]"));
