@@ -15,7 +15,11 @@ export async function checkMemberAccess(
   );
   url.searchParams.set("sessionToken", sessionToken);
   try {
-    const response = await fetch(url, { headers: { Accept: "application/json" } });
+    const response = await fetch(url, {
+      redirect: "manual",
+      signal: AbortSignal.timeout(10_000),
+      headers: { Accept: "application/json" },
+    });
     if (!response.ok) return false;
     const body = (await response.json()) as { success?: boolean; data?: { active?: boolean } };
     return Boolean(body.success && body.data?.active);
