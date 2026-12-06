@@ -23,17 +23,22 @@ Shared, Create, and Starter stay private workspace packages. Use a changeset for
 
 ## npm publication
 
-From the clean, verified release checkout, build and pack Core and Astro. Inspect the tarballs and run `pnpm test:starter --npm` to exercise both archives in a separate Astro site before publishing. The Core archive includes its built sandbox and descriptor, with EmDash declared as a peer. Publish Core first.
+Use the [Stage npm release workflow](../.github/workflows/npm-publish.yml) for the exact package and stable GitHub release tag. The workflow checks out the tagged source, builds the npm archive, and records its checksum. Select **Stage** to send the archive to npm for maintainer review. Without **Stage**, the workflow builds a downloadable archive for inspection.
 
-```sh
-pnpm --filter emdashjetpack build
-pnpm --filter emdashjetpack pack --pack-destination /path/to/releases
-pnpm --filter @emdashjetpack/astro pack --pack-destination /path/to/releases
-npm publish /path/to/releases/emdashjetpack-<version>.tgz --access public
-npm publish /path/to/releases/emdashjetpack-astro-<version>.tgz --access public
-```
+Configure a Trusted Publisher for each public package on npm:
 
-Install the exact public versions in a clean site after publication. Verify the same Core version through EmDash Admin Registry for the combined release. Run `pnpm test:starter --npm --registry-core <version>` to check the companion against the exact public Core release.
+| npm setting          | Value                                                                  |
+| -------------------- | ---------------------------------------------------------------------- |
+| Publisher            | GitHub Actions                                                         |
+| Organization or user | `emdashJetpack`                                                        |
+| Repository           | `emdashjetpack`                                                        |
+| Workflow filename    | `npm-publish.yml`                                                      |
+| Environment name     | `npm-publish`                                                          |
+| Allowed actions      | Stage publish. Leave direct publish and dist-tag management unchecked. |
+
+For a new name, stage its first verified archive with a maintainer npm account. npm creates a placeholder so you can configure its Trusted Publisher. npm requires a successful trusted publish within two days of creating a new connection. [Trusted publishing](https://docs.npmjs.com/trusted-publishers/) · [Staged publishing](https://docs.npmjs.com/staged-publishing/)
+
+Review the archive in **Staged Packages** on npm and complete the approval. Check the exact public versions in a clean site. Run `pnpm test:starter --npm` before publication to exercise locally built archives, and use `--registry-core <version>` to check the Astro companion against a public Core release.
 
 ## Registry publication
 
