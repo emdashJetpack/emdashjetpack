@@ -4,6 +4,14 @@ export default defineConfig({
   staged: {
     "*": "vp check --fix",
   },
+  run: {
+    tasks: {
+      verify: {
+        command: "bash scripts/ci.sh",
+        cache: false,
+      },
+    },
+  },
   test: {
     // Vitest v4 compatibility: preserve mock call history.
     // Remove after tests no longer rely on calls from setup or earlier tests.

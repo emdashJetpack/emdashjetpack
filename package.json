@@ -7,7 +7,7 @@
     "typecheck": "pnpm -r typecheck",
     "validate": "pnpm -r --filter \"./packages/*\" --filter \"!@emdashjetpack/shared\" --filter \"!@emdashjetpack/astro\" --filter \"!create-emdashjetpack\" --filter \"!@emdashjetpack/starter\" validate",
     "test": "pnpm --filter emdashjetpack test && pnpm --filter @emdashjetpack/crm test && pnpm --filter @emdashjetpack/link-monitor test && pnpm --filter @emdashjetpack/link-monitor-scoped test && pnpm --filter @emdashjetpack/newsletter test && pnpm --filter @emdashjetpack/memberships test && pnpm --filter @emdashjetpack/ai test && pnpm --filter @emdashjetpack/social test",
-    "ci": "bash scripts/ci.sh",
+    "ci": "vp run verify --workspace-root",
     "validate:bundles": "node scripts/check-plugin-bundles.mjs",
     "test:starter": "node scripts/smoke-starter.mjs",
     "starter:pack": "node scripts/pack-starter.mjs",
