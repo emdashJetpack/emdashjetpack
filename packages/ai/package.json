@@ -1,6 +1,6 @@
 {
   "name": "@emdashjetpack/ai",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Provider-backed editorial translation drafts for EmDash.",
   "license": "MIT",
   "repository": {

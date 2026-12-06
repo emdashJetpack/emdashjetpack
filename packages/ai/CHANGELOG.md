@@ -1,5 +1,11 @@
 # @emdashjetpack/ai
 
+## 0.1.2
+
+### Patch Changes
+
+- [#41](https://github.com/emdashJetpack/emdashjetpack/pull/41) [`24e3042`](https://github.com/emdashJetpack/emdashjetpack/commit/24e304271157351eff5c5b40033c94b0891e5b2d) Thanks [@alexasomba](https://github.com/alexasomba)! - Show the EmDash Jetpack brand icon in plugin registry listings.
+
 ## 0.1.1
 
 ### Patch Changes
