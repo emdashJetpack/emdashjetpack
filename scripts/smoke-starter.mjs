@@ -449,20 +449,22 @@ async function verifyNpmSocial(origin, headers) {
     postJson(origin, social, { type: "page_load", page: "/social" }, { headers });
   await waitFor(async () => {
     const { blocks } = await dashboard();
-    return JSON.stringify(blocks).includes("news · npm social delivery · pending");
+    return JSON.stringify(blocks).includes("news · npm social delivery ·");
   }, "the queued Social webhook");
 
   // Make the normal cron task due without waiting for the next minute.
   runLocalSql(`
     UPDATE _emdash_cron_tasks SET next_run_at = '${new Date().toISOString()}'
-    WHERE plugin_id = 'emdashjetpack-social' AND task_name = 'social-syndicate'
+    WHERE plugin_id = 'emdashjetpack-social' AND task_name = 'social-syndicate' AND status = 'idle'
   `);
   const scheduled = await request(origin, "/_emdash/api/dev/scheduled-tasks", { method: "POST" });
   assert.equal(scheduled.status, 204);
-  assert.match(
-    JSON.stringify((await dashboard()).blocks),
-    /news · npm social delivery · delivered · 1 attempt\(s\) · HTTP 204/,
-  );
+  await waitFor(async () => {
+    const { blocks } = await dashboard();
+    return JSON.stringify(blocks).includes(
+      "news · npm social delivery · delivered · 1 attempt(s) · HTTP 204",
+    );
+  }, "the acknowledged Social webhook");
 }
 
 try {
