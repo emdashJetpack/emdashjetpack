@@ -1,0 +1,95 @@
+name: Direct npm release
+
+on:
+  workflow_dispatch:
+    inputs:
+      package:
+        description: Public Jetpack npm package
+        required: true
+        type: choice
+        options:
+          - emdashjetpack
+          - "@emdashjetpack/ai"
+          - "@emdashjetpack/astro"
+          - "@emdashjetpack/crm"
+          - "@emdashjetpack/link-monitor"
+          - "@emdashjetpack/link-monitor-scoped"
+          - "@emdashjetpack/memberships"
+          - "@emdashjetpack/newsletter"
+          - "@emdashjetpack/social"
+      tag:
+        description: Published GitHub release tag for this package
+        required: true
+        type: string
+      publish:
+        description: Request approval to publish to npm
+        default: false
+        type: boolean
+
+permissions: {}
+
+concurrency:
+  group: npm-release-${{ inputs.package }}
+  cancel-in-progress: false
+
+jobs:
+  pack:
+    uses: ./.github/workflows/npm-pack.yml
+    permissions:
+      contents: read
+    with:
+      package: ${{ inputs.package }}
+      tag: ${{ inputs.tag }}
+
+  publish:
+    if: inputs.publish && github.ref == 'refs/heads/main'
+    name: Publish ${{ inputs.package }}@${{ needs.pack.outputs.version }}
+    needs: pack
+    runs-on: ubuntu-latest
+    environment: npm-direct-publish
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+          registry-url: https://registry.npmjs.org
+          package-manager-cache: false
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: npm-release
+          path: npm-release
+
+      - name: Publish the verified archive
+        working-directory: npm-release
+        env:
+          PACKAGE_NAME: ${{ inputs.package }}
+          RELEASE_VERSION: ${{ needs.pack.outputs.version }}
+        run: |
+          set -euo pipefail
+          npm install --global --ignore-scripts npm@11.20.0
+          sha256sum -c SHA256SUMS
+          node --input-type=module <<'JS'
+          const { PACKAGE_NAME, RELEASE_VERSION } = process.env;
+          const response = await fetch(`https://registry.npmjs.org/${encodeURIComponent(PACKAGE_NAME)}`, {
+            headers: { Accept: 'application/vnd.npm.install-v1+json', 'Cache-Control': 'no-cache' },
+            signal: AbortSignal.timeout(30_000),
+          });
+          if (!response.ok) throw new Error(`Unable to check npm package (${response.status}).`);
+          const { 'dist-tags': tags, versions } = await response.json();
+          if (Object.hasOwn(versions, RELEASE_VERSION)) {
+            throw new Error(`${PACKAGE_NAME}@${RELEASE_VERSION} is already on npm.`);
+          }
+          const latest = tags?.latest;
+          if (!/^\d+\.\d+\.\d+$/.test(latest)) {
+            throw new Error('Direct publishing requires an existing stable npm release.');
+          }
+          const current = latest.split('.').map(BigInt);
+          const next = RELEASE_VERSION.split('.').map(BigInt);
+          const firstChange = next.findIndex((part, index) => part !== current[index]);
+          if (firstChange === -1 || next[firstChange] < current[firstChange]) {
+            throw new Error(`Expected a version newer than ${PACKAGE_NAME}@${latest}.`);
+          }
+          JS
+          npm publish ./*.tgz --access public --registry=https://registry.npmjs.org

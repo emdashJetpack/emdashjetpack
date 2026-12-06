@@ -1,0 +1,95 @@
+name: Pack npm release
+
+on:
+  workflow_call:
+    inputs:
+      package:
+        required: true
+        type: string
+      tag:
+        required: true
+        type: string
+    outputs:
+      version:
+        value: ${{ jobs.pack.outputs.version }}
+
+permissions: {}
+
+jobs:
+  pack:
+    outputs:
+      version: ${{ steps.release.outputs.version }}
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      PACKAGE_NAME: ${{ inputs.package }}
+      RELEASE_TAG: ${{ inputs.tag }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Check out the released source
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if [[ "$PACKAGE_NAME" == emdashjetpack ]]; then
+            folder=core
+            slug=emdashjetpack
+          elif [[ "$PACKAGE_NAME" =~ ^@emdashjetpack/([a-z][a-z0-9-]*)$ ]]; then
+            folder="${BASH_REMATCH[1]}"
+            slug="emdashjetpack-$folder"
+          else
+            echo "Expected emdashjetpack or a package in @emdashjetpack." >&2
+            exit 1
+          fi
+
+          if [[ ! "$RELEASE_TAG" =~ ^$slug-v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Expected a stable release tag for $PACKAGE_NAME." >&2
+            exit 1
+          fi
+          is_unstable=$(gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
+            --json isDraft,isPrerelease --jq '[.isDraft, .isPrerelease] | any')
+          if [[ "$is_unstable" != false ]]; then
+            echo "Expected a published, stable GitHub release." >&2
+            exit 1
+          fi
+          commit=$(git rev-parse --verify "refs/tags/$RELEASE_TAG^{commit}")
+          git merge-base --is-ancestor "$commit" "$GITHUB_SHA"
+          git checkout --detach "$commit"
+          node -e '
+            const [name, version, folder] = process.argv.slice(1);
+            const pkg = require("./packages/" + folder + "/package.json");
+            if (pkg.name !== name || pkg.version !== version || pkg.private || pkg.publishConfig?.access !== "public") {
+              throw new Error("The release tag must contain the exact public package.");
+            }
+          ' "$PACKAGE_NAME" "${RELEASE_TAG#"$slug-v"}" "$folder"
+          printf 'version=%s\n' "${RELEASE_TAG#"$slug-v"}" >> "$GITHUB_OUTPUT"
+          printf 'Source: %s at %s\n' "$RELEASE_TAG" "$commit" >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+          package-manager-cache: false
+
+      - name: Build and pack the npm archive
+        run: |
+          set -euo pipefail
+          pnpm install --frozen-lockfile
+          pnpm --filter "$PACKAGE_NAME" run --if-present build
+          mkdir npm-release
+          pnpm --filter "$PACKAGE_NAME" pack --pack-destination "$GITHUB_WORKSPACE/npm-release"
+          cd npm-release
+          sha256sum -- *.tgz > SHA256SUMS
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: npm-release
+          path: npm-release
+          if-no-files-found: error

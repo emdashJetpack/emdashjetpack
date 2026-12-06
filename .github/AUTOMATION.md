@@ -16,3 +16,7 @@ Set variables under **Settings → Secrets and variables → Actions**. CI runs 
 The version workflow opens a Version Packages PR. After the version changes land on `main`, GitHub release notes checks the registry bundles and records a release for each changed plugin and for the Astro companion. Tags include the plugin slug, for example `emdashjetpack-newsletter-v0.4.0`. Notes come from that package’s changelog. A retry skips existing releases and uses an existing tag only when it points to the matching package version.
 
 A manual run on `main` checks current plugin and Astro companion versions with changelogs so it can recover a missed release. GitHub release notes record source versions. Follow the separate [npm publication](../.changeset/README.md#npm-publication) and [registry publication](../.changeset/README.md#registry-publication) steps for the packages being released.
+
+## npm publishing environments
+
+Use `npm-publish` for staged releases and `npm-direct-publish` for the direct publishing pilot. Both environments accept deployments from `main` only. The direct environment requires a release maintainer to review the deployment after the archive is built. With one maintainer, that person can both dispatch and approve the release. Each job gets OIDC permissions only in its own publishing environment.
