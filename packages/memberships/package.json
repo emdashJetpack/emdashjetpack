@@ -1,6 +1,6 @@
 {
   "name": "@emdashjetpack/memberships",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "Subscription access and member-only content for EmDash.",
   "license": "MIT",
   "repository": {
