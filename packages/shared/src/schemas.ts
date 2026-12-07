@@ -170,17 +170,25 @@ export const CloudflareAiGatewayUpstreamSchema = z.enum([
 ]);
 export type CloudflareAiGatewayUpstream = z.infer<typeof CloudflareAiGatewayUpstreamSchema>;
 
+export const DEFAULT_OPENAI_TRANSLATION_MODEL = "gpt-6-luna";
+export const DEFAULT_WORKERS_AI_TRANSLATION_MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
+export const DEFAULT_GEMINI_TRANSLATION_MODEL = "gemini-3.6-flash";
+
 export const AiConfigSchema = z.object({
   enabled: z.boolean().default(false),
   provider: AiTranslationProviderSchema.default("openai"),
   defaultLocale: z.string().min(2).max(16).default("en"),
   translationCollections: z.array(z.string()).default(["posts", "pages"]),
   cloudflareAccountId: z.string().max(64).default(""),
-  cloudflareWorkersAiModel: z.string().min(1).max(128).default("@cf/meta/llama-3.1-8b-instruct"),
+  cloudflareWorkersAiModel: z
+    .string()
+    .min(1)
+    .max(128)
+    .default(DEFAULT_WORKERS_AI_TRANSLATION_MODEL),
   cloudflareAiGatewayId: z.string().max(64).default(""),
   cloudflareAiGatewayUpstream: CloudflareAiGatewayUpstreamSchema.default("openai"),
-  cloudflareAiGatewayModel: z.string().min(1).max(128).default("gpt-4o-mini"),
-  googleModel: z.string().min(1).max(128).default("gemini-2.0-flash"),
+  cloudflareAiGatewayModel: z.string().min(1).max(128).default(DEFAULT_OPENAI_TRANSLATION_MODEL),
+  googleModel: z.string().min(1).max(128).default(DEFAULT_GEMINI_TRANSLATION_MODEL),
 });
 export type AiConfig = z.infer<typeof AiConfigSchema>;
 

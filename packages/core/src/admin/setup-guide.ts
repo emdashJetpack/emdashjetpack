@@ -14,13 +14,15 @@ const ADD_ONS = [
   {
     name: "Link Monitor",
     package: "link-monitor",
+    npmVersion: "@0.6",
     npmGuide: "packages/link-monitor/README.md#configure-an-npm-installation",
     setup:
-      "Set the allowed hosts and build the custom sandbox entry. Register the descriptor with the generated entrypoint and the same allowedHosts list. Include your publication hostname to check relative links.",
+      "Use version 0.6 or later for allowlisted checks. Set the allowed hosts and build the custom sandbox entry. Register the descriptor with the generated entrypoint and the same allowedHosts list. Include your publication hostname to check relative links.",
   },
   {
     name: "Link Monitor Unrestricted",
     package: "link-monitor-unrestricted",
+    npmVersion: "@0.6",
     setup:
       "Review unrestricted outbound network access. Publish a post with links, then open Link Monitor to review the results after the scheduled checks run.",
   },
@@ -35,21 +37,18 @@ const ADD_ONS = [
     package: "newsletter",
     setup:
       "Set up EmDash email. In Newsletter admin, copy the signup form into a public page template and save its path as Signup page path. Test signup, email confirmation, and unsubscribe.",
-    issue: 18,
   },
   {
     name: "Memberships",
     package: "memberships",
     setup:
       "Set up a compatible DashCommerce subscription provider on the same site. Register @emdashjetpack/astro/integration-membership in Astro’s integrations array and wrap protected content with PaywallGate.astro. Test with a subscription token.",
-    issue: 21,
   },
   {
     name: "AI",
     package: "ai",
     setup:
       "In Editorial AI, enable translation and choose a provider and configured target locale. Set the provider credentials in the plugin’s secret settings, then use Create translated draft on a saved entry.",
-    issue: 24,
   },
 ];
 
@@ -78,21 +77,16 @@ export function setupGuide(siteOrigin: string) {
         }),
       },
     ),
-    ...ADD_ONS.flatMap(({ name, package: packageName, setup, issue, npmGuide }) => {
+    ...ADD_ONS.flatMap(({ name, package: packageName, setup, npmVersion = "", npmGuide }) => {
       const slug = `emdashjetpack-${packageName}`;
-      const url = issue
-        ? `${REPOSITORY}/issues/${issue}`
-        : new URL(
-            `/_emdash/admin/plugins/registry/${encodeURIComponent(PUBLISHER_DID)}/${slug}`,
-            siteOrigin,
-          ).href;
-      const status = issue
-        ? "EmDash Registry release pending."
-        : `EmDash Registry name @${PUBLISHER_HANDLE}/${slug}.`;
+      const url = new URL(
+        `/_emdash/admin/plugins/registry/${encodeURIComponent(PUBLISHER_DID)}/${slug}`,
+        siteOrigin,
+      ).href;
       const addOn = blocks.section(
-        `${name}\n\nnpm install @emdashjetpack/${packageName}\n\n${setup}\n\n${status}`,
+        `${name}\n\nnpm install @emdashjetpack/${packageName}${npmVersion}\n\n${setup}\n\nEmDash Registry name @${PUBLISHER_HANDLE}/${slug}.`,
         {
-          accessory: elements.link(issue ? `Track ${name}` : `Open ${name} in Registry`, {
+          accessory: elements.link(`Open ${name} in Registry`, {
             kind: "external",
             url,
           }),

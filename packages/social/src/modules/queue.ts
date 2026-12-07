@@ -12,6 +12,7 @@ export interface SocialDelivery {
   dueAt: number;
   attempts: number;
   status: "pending" | "sending" | "delivered" | "failed" | "uncertain";
+  unavailableReason?: "entry_unpublished" | "public_url_unavailable";
   lastHttpStatus?: number;
 }
 

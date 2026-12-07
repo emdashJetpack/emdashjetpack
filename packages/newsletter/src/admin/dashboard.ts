@@ -40,13 +40,13 @@ async function dashboardResponse(ctx: PluginContext, config: NewsletterConfig) {
         submit: { label: "Save signup page", actionId: "save-signup-page" },
       }),
       blocks.context(
-        `Publish digest queues emails for confirmed subscribers on the "${config.digest.listId}" list when a post is published in: ${config.digest.collections.join(", ")}.`,
+        `Each publish digest queues up to ${config.digest.maxRecipients} confirmed subscribers on the "${config.digest.listId}" list for: ${config.digest.collections.join(", ")}.`,
       ),
       blocks.header("Recent digest deliveries"),
       ...(digests.length === 0 ? [blocks.context("No digest jobs yet.")] : []),
       ...digests.map((job) =>
         blocks.context(
-          `${job.title.slice(0, 120)} · Pending: ${job.pending.length + Number(Boolean(job.inFlight))} · Delivered: ${job.sent} · Failed: ${job.failed} · Uncertain: ${job.uncertain} · Skipped: ${job.skipped}`,
+          `${job.title.slice(0, 120)} · Pending: ${job.pending.length + Number(Boolean(job.inFlight))} · Delivered: ${job.sent} · Failed: ${job.failed} · Uncertain: ${job.uncertain} · Skipped: ${job.skipped}${job.omittedByLimit ? ` · Over recipient limit: ${job.omittedByLimit}` : ""}`,
         ),
       ),
       blocks.form({
@@ -54,6 +54,11 @@ async function dashboardResponse(ctx: PluginContext, config: NewsletterConfig) {
         fields: [
           elements.toggle("digest:enabled", "Queue digest email on publish", {
             initialValue: config.digest.enabled,
+          }),
+          elements.numberInput("digest:max-recipients", "Maximum recipients per digest", {
+            initialValue: config.digest.maxRecipients,
+            min: 1,
+            max: 100,
           }),
         ],
         submit: { label: "Save newsletter settings", actionId: "save-newsletter" },
@@ -93,13 +98,23 @@ export const adminRoute = pluginRoute({
       const enabledKey = "digest:enabled";
       const enabled =
         enabledKey in input.values ? Boolean(input.values[enabledKey]) : current.digest.enabled;
-      const next = NewsletterConfigSchema.parse({
+      const next = NewsletterConfigSchema.safeParse({
         ...current,
-        digest: { ...current.digest, enabled },
+        digest: {
+          ...current.digest,
+          enabled,
+          maxRecipients: input.values["digest:max-recipients"] ?? current.digest.maxRecipients,
+        },
       });
-      await saveNewsletterConfig(ctx, next);
+      if (!next.success) {
+        return {
+          ...(await dashboardResponse(ctx, current)),
+          toast: { message: "Enter a whole number from 1 to 100.", type: "error" as const },
+        };
+      }
+      await saveNewsletterConfig(ctx, next.data);
       return {
-        ...(await dashboardResponse(ctx, next)),
+        ...(await dashboardResponse(ctx, next.data)),
         toast: { message: "Newsletter settings saved", type: "success" as const },
       };
     }

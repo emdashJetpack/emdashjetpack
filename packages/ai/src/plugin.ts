@@ -39,8 +39,9 @@ const plugin: SandboxedPlugin = {
           return actionError("Choose a valid target locale in Editorial AI settings.");
         }
 
-        const source = await ctx.content?.get(entry.collection, entry.id);
-        if (!source) return actionError("The source entry is unavailable.");
+        const content = ctx.content;
+        const source = await content?.get(entry.collection, entry.id);
+        if (!content || !source) return actionError("The source entry is unavailable.");
         if (source.locale?.toLowerCase() === targetLocale.toLowerCase()) {
           return actionError("Choose a target locale different from the source language.");
         }
@@ -50,6 +51,14 @@ const plugin: SandboxedPlugin = {
         }
 
         try {
+          const group = await content.getTranslations?.(entry.collection, entry.id);
+          if (
+            group?.translations.some(
+              ({ locale }) => locale?.toLowerCase() === targetLocale.toLowerCase(),
+            )
+          ) {
+            return actionError("A linked translation already exists for the target locale.");
+          }
           const result = await createTranslatedDraft(ctx, config, {
             collection: entry.collection,
             entryId: entry.id,

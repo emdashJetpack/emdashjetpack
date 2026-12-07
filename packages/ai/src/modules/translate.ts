@@ -1,5 +1,9 @@
 import type { PluginContext } from "emdash/plugin";
-import type { AiConfig, AiTranslationProvider } from "../../../shared/src/index.ts";
+import {
+  DEFAULT_OPENAI_TRANSLATION_MODEL,
+  type AiConfig,
+  type AiTranslationProvider,
+} from "../../../shared/src/index.ts";
 
 interface TranslateFieldsInput {
   collection: string;
@@ -201,7 +205,6 @@ async function translateWithOpenAi(
   ctx: PluginContext,
   apiKey: string,
   prompt: string,
-  model = "gpt-4o-mini",
 ): Promise<TranslateResult> {
   if (!ctx.http) return { ok: false, error: "http_unavailable" };
   const response = await ctx.http.fetch("https://api.openai.com/v1/chat/completions", {
@@ -212,7 +215,7 @@ async function translateWithOpenAi(
       "Content-Type": "application/json",
     },
     body: JSON.stringify({
-      model,
+      model: DEFAULT_OPENAI_TRANSLATION_MODEL,
       messages: [
         {
           role: "system",
@@ -220,7 +223,7 @@ async function translateWithOpenAi(
         },
         { role: "user", content: prompt },
       ],
-      temperature: 0.2,
+      reasoning_effort: "none",
     }),
   });
 
@@ -255,7 +258,7 @@ async function translateWithAnthropic(
       "Content-Type": "application/json",
     },
     body: JSON.stringify({
-      model: "claude-3-5-haiku-latest",
+      model: "claude-haiku-4-5-20251001",
       max_tokens: 1024,
       messages: [{ role: "user", content: prompt }],
     }),
@@ -321,7 +324,7 @@ async function translateWithCloudflareWorkersAi(
   prompt: string,
 ): Promise<TranslateResult> {
   if (!ctx.http) return { ok: false, error: "http_unavailable" };
-  const modelPath = encodeURIComponent(creds.model);
+  const modelPath = workersAiModelPath(creds.model);
   const url = `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(creds.accountId)}/ai/run/${modelPath}`;
   const response = await ctx.http.fetch(url, {
     method: "POST",
@@ -366,7 +369,7 @@ async function translateWithCloudflareAiGateway(
   }
 
   if (creds.upstream === "workers-ai") {
-    const modelPath = encodeURIComponent(creds.model);
+    const modelPath = workersAiModelPath(creds.model);
     const url = `${base}/workers-ai/${modelPath}`;
     const response = await ctx.http.fetch(url, {
       method: "POST",
@@ -445,7 +448,9 @@ async function gatewayOpenAiFetch(
         },
         { role: "user", content: prompt },
       ],
-      temperature: 0.2,
+      ...(creds.model === DEFAULT_OPENAI_TRANSLATION_MODEL
+        ? { reasoning_effort: "none" }
+        : { temperature: 0.2 }),
     }),
   });
 
@@ -471,6 +476,14 @@ function gatewayHeaders(
   return {
     "cf-aig-authorization": `Bearer ${creds.apiToken}`,
   };
+}
+
+function workersAiModelPath(model: string): string {
+  const segments = model.split("/");
+  if (segments.some((segment) => !segment || segment === "." || segment === "..")) {
+    throw new Error("Invalid Workers AI model path");
+  }
+  return segments.map((segment) => encodeURIComponent(segment).replace(/^%40/, "@")).join("/");
 }
 
 export function readTranslatableFields(

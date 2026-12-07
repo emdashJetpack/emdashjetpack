@@ -28,4 +28,4 @@ The public subscribe route accepts an email and an optional `listId`, which defa
 
 The copyable form signs readers up for the configured digest list. Opening a confirmation or unsubscribe link displays a button. The plugin changes the subscription only when the reader submits that action.
 
-Publish digests go to currently confirmed subscribers on the configured list. Newsletter admin shows pending, delivered, failed, uncertain, and skipped recipient counts for the ten most recent jobs. An interrupted send has an uncertain outcome and is kept for review. Retryable sends have a three-attempt limit.
+Each publish digest queues up to **Maximum recipients per digest** confirmed subscribers on the configured list. The default is 50 and the admin setting accepts 1 through 100. Newsletter admin shows pending, delivered, failed, uncertain, and skipped recipient counts for the ten most recent jobs. When a new job reaches its limit, the report also shows how many confirmed subscribers were left out. An interrupted send has an uncertain outcome and is kept for review. Retryable sends have a three-attempt limit.

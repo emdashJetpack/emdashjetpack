@@ -12,14 +12,14 @@ For deployments that need to check any host found in published links, use [Link 
 
 ## Install from npm
 
-Run `npm install @emdashjetpack/link-monitor`. In your Astro config, import the default descriptor from `@emdashjetpack/link-monitor` and add it to the `sandboxed` array of your existing EmDash integration when the checked-in example hosts are enough for your site.
+Run `npm install @emdashjetpack/link-monitor@0.6`. In your Astro config, import the default descriptor from `@emdashjetpack/link-monitor` and add it to the `sandboxed` array of your existing EmDash integration when the checked-in example hosts are enough for your site. In EmDash Registry, verify the version and declared host permissions before installing.
 
 ## Configure an npm installation
 
 Install the add-on and the build tool:
 
 ```sh
-npm install @emdashjetpack/link-monitor
+npm install @emdashjetpack/link-monitor@0.6
 npm install --save-dev esbuild
 ```
 
@@ -61,3 +61,9 @@ emdash({
   ],
 });
 ```
+
+## Upgrade from 0.5
+
+- `@emdashjetpack/link-monitor` 0.5 uses unrestricted outbound checks. To keep broad coverage after upgrading, switch to `@emdashjetpack/link-monitor-unrestricted` 0.6 and remove the original plugin from your configuration. The replacement has a new plugin ID and rebuilds its report from published content.
+- The 0.5 allowlisted package is `@emdashjetpack/link-monitor-scoped`. Carry over your existing host list to `@emdashjetpack/link-monitor` 0.6 and switch your custom entry to `createAllowlistedLinkMonitor`. Replace any references to the old scoped runtime ID. The new plugin rebuilds its report from published content.
+- If 0.6 is unavailable on your install channel, the earlier packages are `@emdashjetpack/link-monitor-scoped@0.5.1` for allowlisted checks and `@emdashjetpack/link-monitor@0.5.2` for unrestricted checks. [Scoped 0.5 setup](https://github.com/emdashJetpack/emdashjetpack/blob/1c95b992904284cefe00b99a4b3d211a1ab85720/packages/link-monitor-scoped/README.md)

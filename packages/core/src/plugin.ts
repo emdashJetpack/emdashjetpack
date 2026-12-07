@@ -9,12 +9,13 @@ import {
   RELATED_BACKFILL_TASK,
   relatedRoute,
   removeRelatedEntry,
+  restartRelatedBackfill,
 } from "./modules/related-posts.js";
 
 const plugin: SandboxedPlugin = {
   hooks: {
     "plugin:activate": async (_event, ctx) => {
-      await ctx.cron?.schedule(RELATED_BACKFILL_TASK, { schedule: "*/5 * * * *" });
+      await restartRelatedBackfill(ctx);
       await ctx.cron?.schedule(ANALYTICS_PRUNE_TASK, { schedule: "*/15 * * * *" });
     },
     "plugin:deactivate": async (_event, ctx) => {

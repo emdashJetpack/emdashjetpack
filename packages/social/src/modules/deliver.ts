@@ -6,6 +6,7 @@ import { deliveries, type SocialDelivery } from "./queue.js";
 export const SYNDICATE_TASK = "social-syndicate";
 const MAX_ATTEMPTS = 3;
 const CLAIM_MS = 120_000;
+const PUBLIC_URL_WAIT_MS = 24 * 60 * 60_000;
 
 export function syndicationUrl(itemUrl: string, config: SocialConfig, destination: string): string {
   const url = new URL(itemUrl);
@@ -50,7 +51,21 @@ export async function deliverQueuedSyndication(ctx: PluginContext, clock: number
 
     const url = await content.getPublicUrl(item.collection, item.entryId);
     if (!url) {
-      await queue.compareAndSet(id, current.revision, { ...item, dueAt: now + 60_000 });
+      const entry = await content.get(item.collection, item.entryId);
+      const createdAt = Date.parse(item.createdAt);
+      let unavailableReason: SocialDelivery["unavailableReason"];
+      if (entry?.status !== "published") {
+        unavailableReason = "entry_unpublished";
+      } else if (!Number.isFinite(createdAt) || now - createdAt >= PUBLIC_URL_WAIT_MS) {
+        unavailableReason = "public_url_unavailable";
+      }
+      await queue.compareAndSet(
+        id,
+        current.revision,
+        unavailableReason
+          ? { ...item, status: "failed", unavailableReason }
+          : { ...item, dueAt: now + 60_000 },
+      );
       continue;
     }
 

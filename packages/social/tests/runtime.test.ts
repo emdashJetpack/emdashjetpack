@@ -101,7 +101,7 @@ it("delivers a published post to two webhooks and retries only the unacknowledge
   expect(await runtime.inspect.storage.get("deliveries", job!.id)).toMatchObject({
     status: "uncertain",
   });
-  const waiting = {
+  const missing = {
     ...job!.data,
     destination: "news",
     endpointHash: await sha256Hex(accepted),
@@ -110,6 +110,25 @@ it("delivers a published post to two webhooks and retries only the unacknowledge
     attempts: 0,
     dueAt: 0,
   };
+  await runtime.fixtures.plugin.storage("deliveries", "missing", missing);
+  await run(21);
+  expect(await runtime.inspect.storage.get("deliveries", "missing")).toMatchObject({
+    status: "failed",
+    attempts: 0,
+    unavailableReason: "entry_unpublished",
+  });
+
+  await runtime.fixtures.collection({
+    slug: "internal",
+    label: "Internal",
+    routable: false,
+    fields: [{ slug: "title", label: "Title", type: "string" }],
+  });
+  const internal = await runtime.fixtures.content("internal", {
+    status: "published",
+    data: { title: "Internal" },
+  });
+  const waiting = { ...missing, collection: "internal", entryId: internal.id };
   await runtime.fixtures.plugin.storage("deliveries", "waiting", waiting);
   await run(21);
   expect(await runtime.inspect.storage.get("deliveries", "waiting")).toMatchObject({
@@ -124,8 +143,19 @@ it("delivers a published post to two webhooks and retries only the unacknowledge
     attempts: 0,
     dueAt: clock + 22 * 60_000,
   });
-  await runtime.admin.submit("/social", "save-social", { enabled: true, destinations: "" });
+  await runtime.fixtures.plugin.storage("deliveries", "expired", {
+    ...waiting,
+    createdAt: new Date(clock - 24 * 60 * 60_000).toISOString(),
+  });
+  await runtime.admin.submit("/social", "save-social", { enabled: true });
   await run(24);
+  expect(await runtime.inspect.storage.get("deliveries", "expired")).toMatchObject({
+    status: "failed",
+    attempts: 0,
+    unavailableReason: "public_url_unavailable",
+  });
+  await runtime.admin.submit("/social", "save-social", { enabled: true, destinations: "" });
+  await run(26);
   expect(await runtime.inspect.storage.get("deliveries", "waiting")).toMatchObject({
     status: "failed",
     attempts: 0,

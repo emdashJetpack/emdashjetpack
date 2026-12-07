@@ -11,6 +11,21 @@ function utcDateKey(): string {
 export const ANALYTICS_PRUNE_TASK = "prune-analytics";
 const analyticsPrefix = "ana:rollup:";
 
+export async function pageviewsToday(ctx: PluginContext) {
+  const rows = await ctx.kv.list(`${analyticsPrefix}${utcDateKey()}:`);
+  const paths: { path: string; views: number }[] = [];
+  let total = 0;
+  for (const { value } of rows) {
+    const row = value as { path?: unknown; views?: unknown } | null;
+    if (!row || typeof row.path !== "string" || typeof row.views !== "number") continue;
+    if (!Number.isSafeInteger(row.views) || row.views < 1) continue;
+    total += row.views;
+    paths.push({ path: row.path, views: row.views });
+  }
+  paths.sort((a, b) => b.views - a.views || a.path.localeCompare(b.path));
+  return { total, paths: paths.slice(0, 5) };
+}
+
 export async function pruneAnalytics(ctx: PluginContext): Promise<void> {
   const { analytics } = await loadCoreConfig(ctx);
   const cutoff = new Date();

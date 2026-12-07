@@ -29,6 +29,7 @@ interface DigestJob {
   failed: number;
   skipped: number;
   uncertain: number;
+  omittedByLimit?: number;
 }
 
 function jobs(ctx: PluginContext): StorageCollection<DigestJob> {
@@ -58,11 +59,14 @@ export async function enqueuePublishDigest(
     await schedulePublishDigests(ctx);
   }
 
-  const { items } = await subscribers(ctx).query({
-    where: { status: "confirmed", listId: digest.listId },
-    limit: digest.maxRecipients,
-  });
+  const collectionStorage = subscribers(ctx);
+  const where = { status: "confirmed", listId: digest.listId };
+  const { items } = await collectionStorage.query({ where, limit: digest.maxRecipients });
   if (items.length === 0) return;
+  const omittedByLimit =
+    items.length === digest.maxRecipients
+      ? Math.max(0, (await collectionStorage.count(where)) - items.length)
+      : 0;
 
   const title = (content.data as { title?: unknown } | undefined)?.title ?? content.title;
   const id = await sha256Hex(
@@ -82,6 +86,7 @@ export async function enqueuePublishDigest(
     failed: 0,
     skipped: 0,
     uncertain: 0,
+    omittedByLimit,
   });
 }
 

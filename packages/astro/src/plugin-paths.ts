@@ -1,6 +1,8 @@
 export const JETPACK_PLUGIN_ID = "emdashjetpack";
 export const JETPACK_CRM_PLUGIN_ID = "emdashjetpack-crm";
 export const JETPACK_LINK_MONITOR_PLUGIN_ID = "emdashjetpack-link-monitor";
+/** @deprecated Runtime ID for existing Scoped Link Monitor installations. */
+export const JETPACK_LINK_MONITOR_SCOPED_PLUGIN_ID = "emdashjetpack-link-monitor-scoped";
 export const JETPACK_LINK_MONITOR_UNRESTRICTED_PLUGIN_ID =
   "emdashjetpack-link-monitor-unrestricted";
 export const JETPACK_NEWSLETTER_PLUGIN_ID = "emdashjetpack-newsletter";

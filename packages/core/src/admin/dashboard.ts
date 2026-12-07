@@ -1,9 +1,11 @@
 import { blocks, elements, type BlockInteraction } from "@emdash-cms/blocks/server";
 import type { CoreConfig, CoreModuleId } from "../../../shared/src/index.ts";
 import { CoreConfigSchema } from "../../../shared/src/index.ts";
-import { pluginRoute } from "emdash/plugin";
+import { pluginRoute, type PluginContext } from "emdash/plugin";
 
+import { pageviewsToday } from "../modules/analytics.js";
 import { loadCoreConfig, saveCoreConfig } from "../modules/config.js";
+import { restartRelatedBackfill } from "../modules/related-posts.js";
 import { setupGuide } from "./setup-guide.js";
 
 const MODULE_IDS = ["analytics", "related-posts"] as const satisfies readonly CoreModuleId[];
@@ -13,9 +15,17 @@ const MODULE_LABELS: Record<(typeof MODULE_IDS)[number], string> = {
   "related-posts": "Related posts and editor link suggestions",
 };
 
-function moduleFormResponse(config: CoreConfig, siteOrigin: string) {
+async function moduleFormResponse(ctx: PluginContext, config: CoreConfig, siteOrigin: string) {
+  const pageviews = config.modules.analytics ? await pageviewsToday(ctx) : null;
   return {
     blocks: [
+      ...(pageviews
+        ? [
+            blocks.header("Pageviews today (UTC)"),
+            blocks.context(`${pageviews.total} total pageviews`),
+            ...pageviews.paths.map(({ path, views }) => blocks.context(`${path} · ${views}`)),
+          ]
+        : []),
       ...setupGuide(siteOrigin),
       blocks.header("Core settings"),
       blocks.form({
@@ -48,14 +58,17 @@ export const adminRoute = pluginRoute({
         }
       }
       const next = CoreConfigSchema.parse({ ...current, modules });
+      if (!current.modules["related-posts"] && next.modules["related-posts"]) {
+        await restartRelatedBackfill(ctx);
+      }
       await saveCoreConfig(ctx, next);
       return {
-        ...moduleFormResponse(next, siteOrigin),
+        ...(await moduleFormResponse(ctx, next, siteOrigin)),
         toast: { message: "Jetpack settings saved", type: "success" as const },
       };
     }
 
     const config = await loadCoreConfig(ctx);
-    return moduleFormResponse(config, siteOrigin);
+    return moduleFormResponse(ctx, config, siteOrigin);
   },
 });

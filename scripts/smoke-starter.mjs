@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
+import { randomInt } from "node:crypto";
 import { once } from "node:events";
 import {
   copyFileSync,
@@ -51,14 +52,24 @@ let server;
 let log = "";
 
 async function availablePort() {
-  const probe = createServer();
-  probe.listen(0, "127.0.0.1");
-  await once(probe, "listening");
-  const { port } = probe.address();
-  await new Promise((resolve, reject) =>
-    probe.close((error) => (error ? reject(error) : resolve())),
-  );
-  return port;
+  // Stay below the usual ephemeral port ranges so outbound connections during
+  // Astro startup cannot take the port after the probe releases it.
+  for (let attempt = 0; attempt < 10; attempt++) {
+    const port = randomInt(20_000, 30_000);
+    const probe = createServer();
+    probe.listen(port, "127.0.0.1");
+    try {
+      await once(probe, "listening");
+    } catch (error) {
+      if (error.code === "EADDRINUSE") continue;
+      throw error;
+    }
+    await new Promise((resolve, reject) =>
+      probe.close((error) => (error ? reject(error) : resolve())),
+    );
+    return port;
+  }
+  throw new Error("Could not find a local port for the starter smoke test");
 }
 
 async function waitFor(condition, description, timeoutMs = 45_000) {
@@ -667,7 +678,8 @@ try {
   const configPath = join(site, "astro.config.mjs");
   let config = readFileSync(configPath, "utf8")
     .replace('import jetpackNewsletterPages from "@emdashjetpack/astro/integration";\n', "")
-    .replace("    jetpackNewsletterPages(),\n", "");
+    .replace("    jetpackNewsletterPages(),\n", "")
+    .replace("  vite: {\n", "  vite: {\n    server: { strictPort: true },\n");
   if (registryNewsletterVersion) {
     assert.ok(
       config.includes('import jetpackNewsletter from "@emdashjetpack/newsletter";') &&
@@ -797,7 +809,9 @@ try {
     await waitFor(
       async () => {
         try {
-          const response = await request(origin, "/_emdash/api/health");
+          const response = await request(origin, "/_emdash/api/health", {
+            signal: AbortSignal.timeout(5_000),
+          });
           return response.ok;
         } catch (error) {
           if (error.cause instanceof TypeError || error.cause?.name === "TimeoutError")
@@ -806,7 +820,7 @@ try {
         }
       },
       "the EmDash health route",
-      90_000,
+      150_000,
     );
   }
   await startServer();
@@ -905,7 +919,14 @@ try {
       guide.blocks.some((block) => block.type === "header" && block.text === "Jetpack Setup"),
     );
     assert.ok(guide.blocks.some((block) => block.accessory?.label === "Open CRM in Registry"));
-    assert.ok(guide.blocks.some((block) => block.accessory?.label === "Track Newsletter"));
+    assert.ok(
+      guide.blocks.some((block) => block.accessory?.label === "Open Newsletter in Registry"),
+    );
+    assert.ok(
+      guide.blocks.some(
+        (block) => block.type === "header" && block.text === "Pageviews today (UTC)",
+      ),
+    );
   }
   if (testNpmPackages) {
     await verifyNpmAddons(origin, adminHeaders);

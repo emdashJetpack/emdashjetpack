@@ -5,6 +5,11 @@ import { pluginRoute, type PluginContext } from "emdash/plugin";
 import { loadSocialConfig, saveSocialConfig } from "../modules/config.js";
 import { deliveries } from "../modules/queue.js";
 
+const unavailableLabels = {
+  entry_unpublished: "Entry is no longer published",
+  public_url_unavailable: "No public URL after 24 hours",
+};
+
 async function dashboardResponse(ctx: PluginContext, config: SocialConfig) {
   const { items } = await deliveries(ctx).query({ orderBy: { createdAt: "desc" }, limit: 10 });
 
@@ -31,7 +36,7 @@ async function dashboardResponse(ctx: PluginContext, config: SocialConfig) {
       ...(items.length === 0 ? [blocks.context("No deliveries yet.")] : []),
       ...items.map(({ data: item }) =>
         blocks.context(
-          `${item.destination} · ${item.title.slice(0, 120)} · ${item.status} · ${item.attempts} attempt(s)${item.lastHttpStatus ? ` · HTTP ${item.lastHttpStatus}` : ""}`,
+          `${item.destination} · ${item.title.slice(0, 120)} · ${item.status} · ${item.attempts} attempt(s)${item.lastHttpStatus ? ` · HTTP ${item.lastHttpStatus}` : ""}${item.unavailableReason ? ` · ${unavailableLabels[item.unavailableReason]}` : ""}`,
         ),
       ),
     ],
