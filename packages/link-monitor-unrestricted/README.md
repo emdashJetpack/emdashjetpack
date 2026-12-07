@@ -6,6 +6,6 @@ The unrestricted capability still uses EmDash's network bridge protections. It i
 
 ## Install from npm
 
-Run `npm install @emdashjetpack/link-monitor-unrestricted`. In your Astro config, import the default descriptor from `@emdashjetpack/link-monitor-unrestricted` and add it to the `sandboxed` array of your existing EmDash integration.
+Run `npm install @emdashjetpack/link-monitor-unrestricted@0.6`. In your Astro config, import the default descriptor from `@emdashjetpack/link-monitor-unrestricted` and add it to the `sandboxed` array of your existing EmDash integration. For upgrades or earlier npm releases, see the [0.5 upgrade paths](../link-monitor/README.md#upgrade-from-05).
 
 This package declares `network:request:unrestricted` to check hosts found in published links. For deployments that can specify approved hosts, use [Link Monitor](../link-monitor/README.md). Choose one installation method for each plugin on a site.

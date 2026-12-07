@@ -22,7 +22,7 @@ export function createSandboxRunner(options) {
       if (url.searchParams.get("token") !== fixtureToken) {
         return new Response(null, { status: 404 });
       }
-      return Response.json({ id: "smoke-subscription", status: "active" });
+      return Response.json({ subscription: { id: "smoke-subscription", status: "active" } });
     },
   });
 

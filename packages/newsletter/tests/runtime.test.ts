@@ -213,18 +213,23 @@ describe("double opt-in", () => {
       fields: [{ slug: "title", label: "Title", type: "string", required: true }],
     });
 
-    await host.fixtures.plugin.kv(STORAGE_KEYS.newsletterConfig(), {
-      digest: {
-        enabled: true,
-        collections: ["posts"],
-        listId: "default",
-        maxRecipients: 50,
-      },
+    const settings = await host.admin.submit("/newsletter", "save-newsletter", {
+      "digest:enabled": true,
+      "digest:max-recipients": 1,
     });
+    expect(settings.toast?.type).toBe("success");
 
     const url = new URL(await subscribe(host, "digest@example.com"));
     const confirmed = await submitAction(host, "confirm", url.searchParams.get("token")!);
     expect(confirmed.headers.get("Location")).toBe("/jetpack/newsletter?result=confirmed");
+    await host.fixtures.plugin.storage("subscribers", "zz-over-limit", {
+      email: "overflow@example.com",
+      listId: "default",
+      status: "confirmed",
+      unsubscribeToken: "a".repeat(48),
+      createdAt: "2099-01-01T00:00:00.000Z",
+      updatedAt: "2099-01-01T00:00:00.000Z",
+    });
 
     const created = await host.actions.content.create("posts", {
       data: { title: "Digest me" },
@@ -238,7 +243,7 @@ describe("double opt-in", () => {
     expect(await host.inspect.email()).toHaveLength(1);
     const jobs = await host.inspect.storage.list("digest_jobs");
     expect(jobs).toHaveLength(1);
-    expect(jobs[0]?.data).toMatchObject({ status: "queued", sent: 0 });
+    expect(jobs[0]?.data).toMatchObject({ status: "queued", sent: 0, omittedByLimit: 1 });
     expect(await host.inspect.scheduledTasks()).toContainEqual(
       expect.objectContaining({ name: DIGEST_TASK }),
     );
@@ -261,13 +266,10 @@ describe("double opt-in", () => {
     expect(JSON.stringify(page.blocks)).toContain(
       "Pending: 0 · Delivered: 1 · Failed: 0 · Uncertain: 0",
     );
+    expect(JSON.stringify(page.blocks)).toContain("Over recipient limit: 1");
 
     const messages = await host.inspect.email();
-    const digest = messages.find(
-      (message) =>
-        String((message as { to?: string }).to ?? "") === "digest@example.com" &&
-        String((message as { subject?: string }).subject ?? "").includes("Digest me"),
-    );
+    const digest = messages.find((message) => String(message.subject).includes("Digest me"));
     expect(String(digest?.text)).toMatch(/Unsubscribe: https:\/\//);
   });
 });

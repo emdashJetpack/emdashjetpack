@@ -15,7 +15,7 @@
   },
 
   "name": "EmDash Jetpack AI",
-  "description": "Editorial copilot and translation workflows (OpenAI, Anthropic, Cloudflare Workers AI, Cloudflare AI Gateway, Google Gemini).",
+  "description": "Create linked translation drafts for saved titles and excerpts using a configured AI provider.",
 
   "capabilities": ["content:read", "content:write", "network:request"],
   "allowedHosts": [

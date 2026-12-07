@@ -64,9 +64,21 @@ it("creates a linked unpublished translation through the real editor action", as
   expect(result.navigate).toMatchObject({ kind: "content", collection: "posts", id: draft?.id });
   const requestBodies = runtime.http.requests().map(({ body }) => new TextDecoder().decode(body));
   expect(requestBodies).toHaveLength(2);
+  expect(JSON.parse(requestBodies[0]!)).toMatchObject({
+    model: "gpt-6-luna",
+    reasoning_effort: "none",
+  });
   expect(requestBodies[0]).toContain("Example title");
   expect(requestBodies[1]).toContain("Example excerpt");
   expect(requestBodies.join(" ")).not.toContain("Keep this local");
+
+  const duplicate = await runtime.admin.invokeEditorAction(action, "posts", source.id);
+  expect(duplicate.toast).toMatchObject({
+    type: "error",
+    message: expect.stringContaining("already exists"),
+  });
+  expect(runtime.http.requests()).toHaveLength(2);
+  expect(await runtime.inspect.content.list("posts")).toHaveLength(2);
 });
 
 it("leaves content unchanged for missing credentials and incomplete or failed provider output", async () => {
@@ -97,17 +109,18 @@ const providerFixtures = [
     key: "anthropicApiKey",
     url: "https://api.anthropic.com/v1/messages",
     body: { content: [{ type: "text", text: "Traduit" }] },
+    requestModel: "claude-haiku-4-5-20251001",
   },
   {
     provider: "google",
     key: "googleApiKey",
-    url: "https://generativelanguage.googleapis.com/v1beta/models/gemini-fixture:generateContent",
+    url: "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.6-flash:generateContent",
     body: googleResult,
   },
   {
     provider: "cloudflare_workers_ai",
     key: "cloudflareApiToken",
-    url: "https://api.cloudflare.com/client/v4/accounts/account/ai/run/model",
+    url: "https://api.cloudflare.com/client/v4/accounts/account/ai/run/@cf/meta/llama-3.3-70b-instruct-fp8-fast",
     body: workersResult,
   },
   {
@@ -116,6 +129,7 @@ const providerFixtures = [
     key: "openaiApiKey",
     url: "https://gateway.ai.cloudflare.com/v1/account/gateway/openai/chat/completions",
     body: openAiResult,
+    requestModel: "gpt-6-luna",
   },
   {
     provider: "cloudflare_ai_gateway",
@@ -135,7 +149,7 @@ const providerFixtures = [
 
 it.each(providerFixtures)(
   "checks the $provider $upstream adapter through the editor action",
-  async ({ provider, upstream, key, url, body }) => {
+  async ({ provider, upstream, key, url, body, requestModel }) => {
     const { runtime, source } = await setup();
     await runtime.fixtures.plugin.setting(key, "fixture-key");
     await runtime.fixtures.plugin.setting("cloudflareApiToken", "fixture-token");
@@ -143,11 +157,11 @@ it.each(providerFixtures)(
       enabled: true,
       defaultLocale: "fr",
       provider,
-      googleModel: "gemini-fixture",
+      googleModel: "gemini-2.0-flash",
       cloudflareAccountId: "account",
-      cloudflareWorkersAiModel: "model",
+      cloudflareWorkersAiModel: "@cf/meta/llama-3.1-8b-instruct",
       cloudflareAiGatewayId: "gateway",
-      cloudflareAiGatewayModel: "model",
+      cloudflareAiGatewayModel: upstream === "openai" ? "gpt-4o-mini" : "model",
       cloudflareAiGatewayUpstream: upstream,
     });
     const run = () => runtime.admin.invokeEditorAction(action, "posts", source.id);
@@ -161,5 +175,10 @@ it.each(providerFixtures)(
     expect((await run()).toast?.type).toBe("success");
     expect(await runtime.inspect.content.list("posts")).toHaveLength(2);
     expect(runtime.http.requests().map((request) => request.url)).toEqual([url, url, url, url]);
+    if (requestModel) {
+      for (const request of runtime.http.requests()) {
+        expect(JSON.parse(new TextDecoder().decode(request.body)).model).toBe(requestModel);
+      }
+    }
   },
 );

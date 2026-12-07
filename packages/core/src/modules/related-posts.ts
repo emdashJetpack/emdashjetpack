@@ -17,6 +17,11 @@ function contentString(content: Record<string, unknown>, key: string): string | 
 export const RELATED_BACKFILL_TASK = "backfill-related-posts";
 const RELATED_BACKFILL_KEY = "state:related-backfill";
 
+export async function restartRelatedBackfill(ctx: PluginContext): Promise<void> {
+  await ctx.kv.delete(RELATED_BACKFILL_KEY);
+  await ctx.cron?.schedule(RELATED_BACKFILL_TASK, { schedule: "*/5 * * * *" });
+}
+
 export async function backfillRelatedPosts(ctx: PluginContext): Promise<void> {
   const config = await loadCoreConfig(ctx);
   if (!config.modules["related-posts"]) return;

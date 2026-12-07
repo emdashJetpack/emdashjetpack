@@ -22,14 +22,16 @@ describe("DashCommerce verification", () => {
       stateUrl,
       new Response(
         JSON.stringify({
-          id: "sub_123",
-          status: "active",
-          currency: "usd",
-          unitAmount: 1000,
-          interval: "month",
-          intervalCount: 1,
-          currentPeriodEnd: 1_700_000_000,
-          cancelAtPeriodEnd: false,
+          subscription: {
+            id: "sub_123",
+            status: "active",
+            currency: "usd",
+            unitAmount: 1000,
+            interval: "month",
+            intervalCount: 1,
+            currentPeriodEnd: 1_700_000_000,
+            cancelAtPeriodEnd: false,
+          },
         }),
         { status: 200, headers: { "Content-Type": "application/json" } },
       ),
@@ -85,6 +87,37 @@ describe("DashCommerce verification", () => {
       data: { ok: true, active: true, subscriptionId: "sub_456", status: "active" },
     });
   });
+
+  it("applies the configured session lifetime and gates existing sessions by accepted status", async () => {
+    const runtime = await createPluginRuntimeTestHost();
+    host = runtime;
+    await runtime.actions.plugin.activate();
+    const save = (values: Record<string, string | number>) =>
+      runtime.admin.submit("/memberships", "save-memberships", values);
+    expect(
+      (await save({ "session-ttl": 300, "dashcommerce:activeStatuses": "trialing" })).toast?.type,
+    ).toBe("success");
+    expect((await save({ "dashcommerce:pluginId": "invalid/provider" })).toast?.type).toBe("error");
+
+    const token = "fixture-subscription-token";
+    await runtime.http.respond(
+      `https://plugin.test/_emdash/api/plugins/dashcommerce/subscriptions/state?token=${token}`,
+      Response.json({ subscription: { id: "fixture", status: "trialing" } }),
+    );
+    const before = Date.now();
+    const response = await runtime.actions.routes.request("session", { body: { token } });
+    const { data } = await response.json();
+    expect(data.ok).toBe(true);
+    expect(Date.parse(data.expiresAt)).toBeGreaterThanOrEqual(before + 300_000);
+    expect(Date.parse(data.expiresAt)).toBeLessThanOrEqual(Date.now() + 300_000);
+
+    await save({ "dashcommerce:activeStatuses": "active" });
+    const check = await runtime.actions.routes.request("session-check", {
+      method: "GET",
+      url: `https://plugin.test/_emdash/api/plugins/emdashjetpack-memberships/session-check?sessionToken=${data.sessionToken}`,
+    });
+    expect(await check.json()).toMatchObject({ data: { active: false, reason: "inactive" } });
+  });
 });
 
 it("fails closed for inactive, expired, and malformed sessions or an unavailable provider", async () => {
@@ -121,7 +154,10 @@ it("fails closed for inactive, expired, and malformed sessions or an unavailable
     });
     return response.json();
   };
-  await runtime.http.respond(stateUrl, Response.json({ id: "fixture", status: "cancelled" }));
+  await runtime.http.respond(
+    stateUrl,
+    Response.json({ subscription: { id: "fixture", status: "cancelled" } }),
+  );
   await expect(exchange()).resolves.toMatchObject({
     data: { ok: false, error: "subscription_inactive" },
   });

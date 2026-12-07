@@ -13,3 +13,5 @@ Only the title, optional excerpt, and target locale are sent to the selected pro
 | Cloudflare AI Gateway | `gateway.ai.cloudflare.com`         | Cloudflare token, account ID, gateway ID, and model. OpenAI and Google AI Studio routes also use the respective provider key |
 
 Set credentials in the plugin's secret settings. Missing credentials, an unavailable entry, an invalid target, a failed provider request, and incomplete output return an editor message without creating a draft.
+
+The default models are GPT-6 Luna, Claude Haiku 4.5, Gemini 3.6 Flash, and Llama 3.3 70B Instruct FP8 Fast on Workers AI. Existing settings that use an earlier default model are mapped to its replacement. AI Gateway needs a model supported by the selected upstream.

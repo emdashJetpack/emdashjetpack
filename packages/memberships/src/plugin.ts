@@ -11,14 +11,10 @@ import { loadMembershipsConfig } from "./modules/config.js";
 import { fetchDashcommerceSubscription, subscriptionIsActive } from "./modules/dashcommerce.js";
 import { readMemberSession } from "./modules/session.js";
 
-async function verifySubscriptionToken(
-  requestUrl: string,
-  ctx: PluginContext,
-  token: string | undefined,
-) {
-  const config = await loadMembershipsConfig(ctx);
-  const parsed = MembershipVerifySchema.safeParse({ token });
+async function verifySubscriptionToken(requestUrl: string, ctx: PluginContext, input: unknown) {
+  const parsed = MembershipVerifySchema.safeParse(input);
   if (!parsed.success) return { ok: false as const, error: "invalid_token" };
+  const config = await loadMembershipsConfig(ctx);
 
   const siteOrigin = new URL(ctx.site.url || requestUrl).origin;
   const state = await fetchDashcommerceSubscription(ctx, siteOrigin, parsed.data.token, config);
@@ -42,17 +38,14 @@ const plugin: SandboxedPlugin = {
       request: { body: "none" },
       handler: async (routeCtx, ctx) => {
         const token = new URL(routeCtx.request.url).searchParams.get("token") ?? undefined;
-        return verifySubscriptionToken(routeCtx.request.url, ctx, token);
+        return verifySubscriptionToken(routeCtx.request.url, ctx, { token });
       },
     }),
     "verify-json": pluginRoute({
       public: true,
       methods: ["POST"],
-      request: { body: "json" },
-      handler: async (routeCtx, ctx) => {
-        const input = routeCtx.input as { token?: string };
-        return verifySubscriptionToken(routeCtx.request.url, ctx, input.token);
-      },
+      request: { body: "json", maxBytes: 2048 },
+      handler: ({ input, request }, ctx) => verifySubscriptionToken(request.url, ctx, input),
     }),
     "session-check": pluginRoute({
       public: true,

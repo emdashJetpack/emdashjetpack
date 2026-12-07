@@ -4,6 +4,7 @@ import { createPluginRuntimeTestHost, type PluginRuntimeTestHost } from "@emdash
 
 import { fetchJetpackRelatedPosts } from "../../astro/src/related-posts.ts";
 import { sha256Hex, STORAGE_KEYS } from "../../shared/src/index.ts";
+import { RELATED_BACKFILL_TASK } from "../src/modules/related-posts.js";
 
 let host: PluginRuntimeTestHost | undefined;
 
@@ -107,6 +108,50 @@ describe("runtime integration", () => {
     expect(await refreshed.json()).toMatchObject({ success: true, data: { items: [] } });
   });
 
+  it("backfills posts published while Related posts was switched off", async () => {
+    const runtime = await createPluginRuntimeTestHost();
+    host = runtime;
+    await runtime.actions.plugin.activate();
+    await runtime.fixtures.collection({
+      slug: "posts",
+      label: "Posts",
+      fields: [{ slug: "title", label: "Title", type: "string", required: true }],
+    });
+    const runBackfill = async () => {
+      const task = (await runtime.inspect.scheduledTasks()).find(
+        ({ name }) => name === RELATED_BACKFILL_TASK,
+      );
+      expect(task).toBeDefined();
+      runtime.scheduled.setTime(new Date(Date.parse(String(task!.nextRunAt)) + 1000));
+      await runtime.scheduled.run();
+      await runtime.waitForDeferredTasks();
+    };
+    const setRelated = (enabled: boolean) =>
+      runtime.admin.submit("/jetpack", "save-modules", { "module:related-posts": enabled });
+
+    await runBackfill();
+    expect(await runtime.inspect.scheduledTasks()).not.toContainEqual(
+      expect.objectContaining({ name: RELATED_BACKFILL_TASK }),
+    );
+    await setRelated(false);
+    const created = await runtime.actions.content.create("posts", {
+      data: { title: "Published while disabled" },
+    });
+    if (!created.success) throw new Error(created.error.message);
+    const { id } = created.data.item;
+    expect((await runtime.actions.content.publish("posts", id)).success).toBe(true);
+    await runtime.waitForDeferredTasks();
+    const key = STORAGE_KEYS.relatedIndexEntry("posts", id);
+    expect(await runtime.inspect.kv.get(key)).toBeNull();
+
+    await setRelated(true);
+    await runBackfill();
+    expect(await runtime.inspect.kv.get(key)).toMatchObject({
+      id,
+      title: "Published while disabled",
+    });
+  });
+
   it("suggests a new public destination from a saved draft without changing it", async () => {
     host = await createPluginRuntimeTestHost({ site: { url: "https://publication.example" } });
     await host.actions.plugin.activate();
@@ -185,6 +230,14 @@ describe("runtime integration", () => {
     await host.transport.invokeHook("cron", { name: "prune-analytics" });
     expect(await host.inspect.kv.get(old)).toBeNull();
     expect(await host.inspect.kv.get(current)).toMatchObject({ path: "/article", views: 1 });
+    const page = await host.admin.loadPage("/jetpack");
+    expect(page.blocks).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ type: "header", text: "Pageviews today (UTC)" }),
+        expect.objectContaining({ type: "context", text: "1 total pageviews" }),
+        expect.objectContaining({ type: "context", text: "/article · 1" }),
+      ]),
+    );
   });
 
   it("guides add-on setup from the Jetpack admin page and retains settings", async () => {
@@ -235,24 +288,26 @@ describe("runtime integration", () => {
         expect.objectContaining({
           type: "section",
           text: expect.stringMatching(
-            /^Newsletter\n\n[\s\S]*\n\nEmDash Registry release pending\.$/,
+            /^Newsletter\n\n[\s\S]*\n\nEmDash Registry name @[^/]+\/emdashjetpack-newsletter\.$/,
           ),
           accessory: expect.objectContaining({
-            label: "Track Newsletter",
+            label: "Open Newsletter in Registry",
             target: {
               kind: "external",
-              url: "https://github.com/emdashJetpack/emdashjetpack/issues/18",
+              url: expect.stringMatching(
+                /\/_emdash\/admin\/plugins\/registry\/did%3Aplc%3A[^/]+\/emdashjetpack-newsletter$/,
+              ),
             },
           }),
         }),
         expect.objectContaining({ type: "form" }),
       ]),
     );
-    for (const [name, activation] of [
+    for (const [installTarget, activation] of [
       ["crm", "LeadCaptureForm.astro"],
       ["newsletter", "save its path as Signup page path"],
-      ["link-monitor", "the same allowedHosts list"],
-      ["link-monitor-unrestricted", "unrestricted outbound network access"],
+      ["link-monitor@0.6", "the same allowedHosts list"],
+      ["link-monitor-unrestricted@0.6", "unrestricted outbound network access"],
       ["memberships", "PaywallGate.astro"],
       ["ai", "Create translated draft"],
       ["social", "named HTTPS webhook"],
@@ -260,7 +315,7 @@ describe("runtime integration", () => {
       const section = page.blocks.find(
         (block) =>
           block.type === "section" &&
-          block.text.includes(`\n\nnpm install @emdashjetpack/${name}\n\n`),
+          block.text.includes(`\n\nnpm install @emdashjetpack/${installTarget}\n\n`),
       );
       expect(section).toMatchObject({ type: "section", text: expect.stringContaining(activation) });
     }

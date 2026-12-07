@@ -40,7 +40,11 @@ export async function fetchDashcommerceSubscription(
   } catch {
     return { ok: false, error: "invalid_json" };
   }
-  const parsed = DashcommercePublicSubscriptionSchema.safeParse(body);
+  // DashCommerce Core returns the subscription in a named field. Keep flat responses
+  // working for existing compatible providers.
+  const record =
+    body && typeof body === "object" && "subscription" in body ? body.subscription : body;
+  const parsed = DashcommercePublicSubscriptionSchema.safeParse(record);
   if (!parsed.success) {
     return { ok: false, error: "unexpected_state_shape" };
   }
