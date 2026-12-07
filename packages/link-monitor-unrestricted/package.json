@@ -1,6 +1,6 @@
 {
   "name": "@emdashjetpack/link-monitor-unrestricted",
-  "version": "0.5.2",
+  "version": "0.6.0",
   "description": "EmDash link reports with unrestricted outbound network access.",
   "license": "MIT",
   "repository": {
