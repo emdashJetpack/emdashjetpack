@@ -2,6 +2,7 @@ import type { StorageCollection } from "emdash";
 import type { ContentStateChangeEvent, PluginContext } from "emdash/plugin";
 
 import { sha256Hex, SubscriberRecordSchema } from "../../../shared/src/index.ts";
+import { NewsletterLocaleSchema } from "../../../shared/src/schemas.ts";
 import { loadNewsletterConfig } from "./config.js";
 import { subscribers, subscriptionLink } from "./subscription-links.js";
 
@@ -18,6 +19,7 @@ interface PendingRecipient {
 interface DigestJob {
   collection: string;
   entryId: string;
+  locale?: string;
   title: string;
   listId: string;
   createdAt: string;
@@ -60,13 +62,26 @@ export async function enqueuePublishDigest(
   }
 
   const collectionStorage = subscribers(ctx);
-  const where = { status: "confirmed", listId: digest.listId };
-  const { items } = await collectionStorage.query({ where, limit: digest.maxRecipients });
-  if (items.length === 0) return;
-  const omittedByLimit =
-    items.length === digest.maxRecipients
-      ? Math.max(0, (await collectionStorage.count(where)) - items.length)
-      : 0;
+  const parsed = NewsletterLocaleSchema.safeParse(content.locale);
+  const locale = parsed.success ? parsed.data : undefined;
+  // Missing preferences include pre-upgrade subscribers. Never guess a missing post locale.
+  const audiences = locale ? [locale, null] : [null];
+  const pending: PendingRecipient[] = [];
+  let omittedByLimit = 0;
+  for (const preference of audiences) {
+    const where = { status: "confirmed", listId: digest.listId, locale: preference };
+    const remaining = digest.maxRecipients - pending.length;
+    if (remaining === 0) {
+      omittedByLimit += await collectionStorage.count(where);
+      continue;
+    }
+    const { items } = await collectionStorage.query({ where, limit: remaining });
+    for (const { id } of items) pending.push({ id, attempts: 0 });
+    if (items.length === remaining) {
+      omittedByLimit += Math.max(0, (await collectionStorage.count(where)) - remaining);
+    }
+  }
+  if (pending.length === 0) return;
 
   const title = (content.data as { title?: unknown } | undefined)?.title ?? content.title;
   const id = await sha256Hex(
@@ -75,12 +90,13 @@ export async function enqueuePublishDigest(
   await jobs(ctx).compareAndSet(id, null, {
     collection,
     entryId: content.id,
+    ...(locale && { locale }),
     title: typeof title === "string" ? title : "New post",
     listId: digest.listId,
     createdAt: new Date().toISOString(),
     status: "queued",
     claimedUntil: 0,
-    pending: items.map(({ id }) => ({ id, attempts: 0 })),
+    pending,
     inFlight: null,
     sent: 0,
     failed: 0,
@@ -143,7 +159,8 @@ export async function deliverPublishDigests(ctx: PluginContext): Promise<void> {
       !publicUrl ||
       !subscriber.success ||
       subscriber.data.status !== "confirmed" ||
-      subscriber.data.listId !== job.listId
+      subscriber.data.listId !== job.listId ||
+      (subscriber.data.locale !== undefined && subscriber.data.locale !== job.locale)
     ) {
       job.skipped += 1;
       await saveProgress();

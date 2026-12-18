@@ -41,6 +41,7 @@ async function subscribe(input: unknown, ctx: PluginContext, requestUrl: string)
         unsubscribeToken: generateRandomToken(),
         createdAt: now,
       }),
+      locale: parsed.data.locale,
       status: "pending",
       ...(prior?.status === "unsubscribed" && { unsubscribeToken: generateRandomToken() }),
       confirmToken,
@@ -86,7 +87,9 @@ export const subscribeFormRoute = pluginRoute({
     if (trap && (trap.kind !== "text" || trap.value)) {
       return newsletterRedirect(signupPage, { result: "signup-received" });
     }
+    const locale = input.entries.find((entry) => entry.name === "locale");
     const signup = {
+      locale: locale?.kind === "text" ? locale.value : locale,
       email: email?.kind === "text" ? email.value.trim() : undefined,
       listId: digest.listId,
     };
