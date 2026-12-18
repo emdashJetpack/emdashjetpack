@@ -20,13 +20,13 @@ export const CoreConfigSchema = z.object({
       retentionDays: z.number().int().min(7).max(365).default(90),
       excludePaths: z.array(z.string()).default(["/_emdash"]),
     })
-    .default({}),
+    .prefault({}),
   relatedPosts: z
     .object({
       maxResults: z.number().int().min(1).max(12).default(4),
       collections: z.array(z.string()).default(["posts"]),
     })
-    .default({}),
+    .prefault({}),
 });
 export type CoreConfig = z.infer<typeof CoreConfigSchema>;
 
@@ -117,7 +117,7 @@ export const NewsletterConfigSchema = z.object({
       listId: z.string().max(64).default("default"),
       maxRecipients: z.number().int().min(1).max(100).default(50),
     })
-    .default({}),
+    .prefault({}),
 });
 export type NewsletterConfig = z.infer<typeof NewsletterConfigSchema>;
 
@@ -139,7 +139,7 @@ export const MembershipsConfigSchema = z.object({
         .array(z.string().min(1).max(32))
         .default(["active", "trialing", "past_due"]),
     })
-    .default({}),
+    .prefault({}),
   sessionTtlSeconds: z
     .number()
     .int()
