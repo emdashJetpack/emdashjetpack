@@ -301,9 +301,11 @@ it("recovers a digest after a restart without resending an uncertain attempt or 
   for (const [id, status] of [
     ["cancelled", "unsubscribed"],
     ["eligible", "confirmed"],
+    ["restricted", "confirmed"],
   ]) {
     await runtime.fixtures.plugin.storage("subscribers", id!, {
       email: `${id}@example.com`,
+      ...(id === "restricted" && { locale: "nl" }),
       listId: "default",
       unsubscribeToken: "fixture",
       status,
@@ -322,6 +324,7 @@ it("recovers a digest after a restart without resending an uncertain attempt or 
     pending: [
       { id: "cancelled", attempts: 0 },
       { id: "eligible", attempts: 0 },
+      { id: "restricted", attempts: 0 },
     ],
     inFlight: { id: "interrupted", attempts: 1 },
     sent: 1,
@@ -347,19 +350,81 @@ it("recovers a digest after a restart without resending an uncertain attempt or 
   expect(await runtime.inspect.storage.get("digest_jobs", "recovering")).toMatchObject({
     status: "completed",
     sent: 2,
-    skipped: 1,
+    skipped: 2,
     uncertain: 1,
     inFlight: null,
   });
   expect(await runtime.inspect.storage.get("digest_jobs", "unpublished")).toMatchObject({
     status: "completed",
     sent: 0,
-    skipped: 2,
+    skipped: 3,
     uncertain: 0,
     inFlight: null,
   });
   const page = await runtime.admin.loadPage("/newsletter");
   expect(JSON.stringify(page.blocks)).toContain(
-    "Delivered: 2 · Failed: 0 · Uncertain: 1 · Skipped: 1",
+    "Delivered: 2 · Failed: 0 · Uncertain: 1 · Skipped: 2",
   );
+});
+
+it("filters confirmed readers by the published entry's locale before applying the cap", async () => {
+  const runtime = await createPluginRuntimeTestHost({
+    i18n: { defaultLocale: "en", locales: ["en", "fr"] },
+  });
+  host = runtime;
+  await runtime.actions.plugin.activate();
+  await runtime.fixtures.collection({
+    slug: "posts",
+    label: "Posts",
+    fields: [{ slug: "title", label: "Title", type: "string", required: true }],
+  });
+  await runtime.fixtures.plugin.setting(STORAGE_KEYS.newsletterConfig(), {
+    signupPage: "/news",
+    digest: { enabled: true, maxRecipients: 2 },
+  });
+  const headers = { Origin: "https://plugin.test" };
+  for (const locale of ["en", "FR", "fr-CA"]) {
+    const email = locale.toLowerCase() + "@example.com";
+    if (locale === "FR") {
+      await runtime.actions.routes.request("subscribe-form", {
+        headers,
+        rawBody: new URLSearchParams({ email, locale }),
+      });
+    } else {
+      await runtime.actions.routes.request("subscribe", { headers, body: { email, locale } });
+    }
+    const mail = (await runtime.inspect.email()).at(-1);
+    const token = String(mail?.text).match(/token=([a-f0-9]+)/)?.[1];
+    if (!token) throw new Error("Missing confirmation token");
+    await submitAction(runtime, "confirm", token);
+  }
+  await runtime.actions.routes.request("subscribe", {
+    headers,
+    body: { email: "fr@example.com", locale: "en" },
+  });
+  await runtime.fixtures.plugin.storage("subscribers", "legacy", {
+    email: "legacy@example.com",
+    listId: "default",
+    status: "confirmed",
+    unsubscribeToken: "a".repeat(48),
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+  });
+  const draft = await runtime.fixtures.content("posts", {
+    locale: "fr",
+    slug: "bonjour",
+    status: "draft",
+    data: { title: "Bonjour" },
+  });
+  const published = await runtime.actions.content.publish("posts", draft.id);
+  if (!published.success) throw new Error(published.error.message);
+  await runtime.waitForDeferredTasks();
+  const [job] = await runtime.inspect.storage.list("digest_jobs");
+  expect(job?.data).toMatchObject({ locale: "fr", omittedByLimit: 0 });
+  await runtime.transport.invokeHook("cron", {
+    name: DIGEST_TASK,
+    scheduledAt: new Date().toISOString(),
+  });
+  const messages = (await runtime.inspect.email()).slice(3);
+  expect(messages.map((mail) => mail.to).sort()).toEqual(["fr@example.com", "legacy@example.com"]);
 });

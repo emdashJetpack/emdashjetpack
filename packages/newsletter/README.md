@@ -22,6 +22,20 @@ This setup works with the Registry install without `@emdashjetpack/astro` or a p
 
 The plugin stores subscriber addresses, list IDs, subscription status, confirmation and unsubscribe tokens, and digest delivery state in plugin storage. Its content permission resolves published post links. Email goes through the provider configured in EmDash.
 
+## Language-specific digests
+
+To offer one language per signup, add a field inside the first form in the copied snippet.
+For example, on a French page use `<input type="hidden" name="locale" value="fr">`.
+Alternatively, let readers pick a language with a required `<select name="locale">`.
+The JSON subscribe route accepts the same optional `locale` alongside `email` and `listId`.
+
+Use the entry's EmDash locale. Matching ignores case but distinguishes `fr` from `fr-CA`.
+Omit the field for all languages, as with existing subscriptions. A post without a recognized
+locale goes only to readers with no preference. The recipient cap applies first to exact
+matches, then to readers following every language. Delivery checks the preference again.
+A confirmed address must unsubscribe and confirm a new signup to change languages.
+This filters which posts trigger mail. The built-in email copy remains in English.
+
 ## Subscription and digest behavior
 
 The public subscribe route accepts an email and an optional `listId`, which defaults to `default`. One normalized email belongs to one list per site. A request for a different list returns `list_mismatch` and preserves the existing subscription. A confirmed subscriber on the same list receives `confirmed` without another email. An unsubscribed address can join its original list again through double opt-in. This keeps the subscriber record and issues fresh confirmation and unsubscribe links.
