@@ -42,8 +42,16 @@ export type AnalyticsBeacon = z.infer<typeof AnalyticsBeaconSchema>;
 
 export * from "./crm-contacts.js";
 
+export const NewsletterLocaleSchema = z
+  .string()
+  .trim()
+  .max(64)
+  .regex(/^[a-zA-Z]{2,8}(?:-[a-zA-Z0-9]{1,8})*$/)
+  .toLowerCase();
+
 export const NewsletterSubscribeSchema = z.object({
   email: z.string().email().max(254),
+  locale: NewsletterLocaleSchema.optional(),
   listId: z.string().max(64).default("default"),
   website_url: z.string().max(0).optional(),
 });
@@ -55,6 +63,7 @@ export type SubscriberStatus = z.infer<typeof SubscriberStatusSchema>;
 export const SubscriberRecordSchema = z.object({
   email: z.string().email(),
   listId: z.string(),
+  locale: NewsletterLocaleSchema.optional(),
   status: SubscriberStatusSchema,
   confirmToken: z.string().optional(),
   unsubscribeToken: z.string(),
