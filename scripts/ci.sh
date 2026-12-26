@@ -12,6 +12,9 @@ step() {
 step "validate plugin manifests"
 pnpm run validate
 
+step "validate starter seed"
+pnpm --filter @emdashjetpack/starter exec emdash seed --validate seed/seed.json
+
 step "build workspace for Astro and starter checks"
 pnpm run build
 
