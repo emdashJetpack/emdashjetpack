@@ -55,6 +55,18 @@ Cloudflare Access protects `/_emdash` on the project hostname. The owner signs i
 
 Outgoing EmDash mail uses the project’s `EMAIL` binding and the verified sender `noreply@asomba.com`. The Cloudflare Access sign-in code is sent separately by Access. [EmDash email setup](https://docs.emdashcms.com/deployment/cloudflare/#email)
 
+### Upgrade an existing D1 database to EmDash 1.8.0
+
+EmDash 1.8.0 adds core migrations `100_options_prefix_index`, `101_verify_setup_owner_email`, and `102_comments_content_order_index`. Build the intended environment first to generate `packages/starter/.emdash/migrations.json`. For the default starter use the D1 UUID for `emdashjetpack-starter`. For the `project` environment use the UUID for `emdashjetpack-site`.
+
+With `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` set for the intended account, inspect the target using its explicit database UUID. The bindings in `cloudflare.config.ts` specify names without UUIDs.
+
+```sh
+pnpm --filter @emdashjetpack/starter exec emdash migrate --status --d1 "$EMDASH_D1_DATABASE_ID"
+```
+
+Review the reported target and pending migrations. Before applying them, take a restorable database backup, back up media separately, and retain the EmDash encryption keys. Use the same build artifact to apply migrations and deploy, then verify it against the same D1 target with `emdash migrate --check --d1 "$EMDASH_D1_DATABASE_ID"`. [EmDash migration guide](https://docs.emdashcms.com/deployment/core-migrations/) · [Backups and recovery](https://docs.emdashcms.com/guides/backups/)
+
 ## Create a separate local site
 
 From the monorepo root, build the workspace, then scaffold into an **empty** directory **outside** the workspace:
