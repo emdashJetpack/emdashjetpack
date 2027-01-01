@@ -3,11 +3,15 @@ import {
   createSandboxRunner as createCloudflareRunner,
 } from "@emdash-cms/cloudflare/sandbox";
 
-import { fixtureToken } from "./membership-token.mjs";
+import { fixtureToken, registryMembershipId } from "./membership-token.mjs";
 
 const fixtureOrigin = "https://1.1.1.1";
 const providerPath = "/_emdash/api/plugins/dashcommerce/subscriptions/state";
 const socialDestination = "https://1.0.0.1/receive";
+
+function isMembership(id) {
+  return id === "emdashjetpack-memberships" || id === registryMembershipId;
+}
 
 async function fixtureResponse(url, response) {
   return {
@@ -38,14 +42,18 @@ export class PluginBridge extends CloudflarePluginBridge {
   async httpFetch(input, init) {
     const url = new URL(input);
     if (
-      this.ctx.props.pluginId === "emdashjetpack-memberships" &&
+      isMembership(this.ctx.props.pluginId) &&
       url.origin === fixtureOrigin &&
       url.pathname === providerPath &&
       (init?.method ?? "GET") === "GET"
     ) {
+      const subscription = { id: "smoke-subscription", status: "active" };
+      // The historical registry release expects the legacy flat provider response.
+      const payload =
+        this.ctx.props.pluginId === registryMembershipId ? subscription : { subscription };
       const response =
         url.searchParams.get("token") === fixtureToken
-          ? Response.json({ subscription: { id: "smoke-subscription", status: "active" } })
+          ? Response.json(payload)
           : new Response(null, { status: 404 });
       return fixtureResponse(input, response);
     }
@@ -71,7 +79,7 @@ export function createSandboxRunner(options) {
     get(target, property) {
       if (property === "load") {
         return (manifest, code) =>
-          (manifest.id === "emdashjetpack-memberships" ? membership : normal).load(manifest, code);
+          (isMembership(manifest.id) ? membership : normal).load(manifest, code);
       }
       if (property === "terminateAll") {
         return async () => Promise.all([normal.terminateAll(), membership.terminateAll()]);

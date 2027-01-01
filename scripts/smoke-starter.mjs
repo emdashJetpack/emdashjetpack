@@ -20,7 +20,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 
-import { fixtureToken } from "./fixtures/membership-token.mjs";
+import { fixtureToken, registryMembershipId } from "./fixtures/membership-token.mjs";
 
 const crmActionValue = (response, id) => {
   const found = response.blocks
@@ -2305,6 +2305,7 @@ try {
       membershipSlug,
       registryMembershipVersion,
     );
+    assert.equal(membershipId, registryMembershipId);
   }
   if (registryAiVersion) {
     const aiId = await installFromRegistry(origin, adminHeaders, aiSlug, registryAiVersion);
