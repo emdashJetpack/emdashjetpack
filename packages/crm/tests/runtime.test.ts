@@ -46,6 +46,76 @@ describe("CRM storage", () => {
       data: { ok: true, created: false, contactId: contacts[0]?.id },
     });
   });
+  it("maps named form submissions through the existing lead endpoint", async () => {
+    const runtime = await createPluginRuntimeTestHost();
+    host = runtime;
+    await runtime.actions.plugin.activate();
+    await runtime.fixtures.plugin.setting(
+      "leadForms",
+      JSON.stringify({
+        inquiry: { email: "reply_to", name: "full_name", notes: "message", tags: ["inquiry"] },
+      }),
+    );
+    await runtime.restart();
+
+    const fields = { reply_to: "Lead@Example.com", full_name: "Lead Example", message: "Hello" };
+    const submit = async (body: {
+      formId: string;
+      fields: typeof fields;
+      website_url?: string;
+      tags?: Array<string>;
+    }) => {
+      const result = await runtime.actions.routes.request("leads", {
+        headers: { Origin: "https://plugin.test" },
+        body,
+      });
+      expect(result.status).toBe(200);
+      const payload: unknown = await result.json();
+      return z
+        .object({
+          data: z.object({
+            ok: z.boolean(),
+            created: z.boolean().optional(),
+            error: z.string().optional(),
+          }),
+        })
+        .parse(payload);
+    };
+
+    for (const invalid of [
+      { formId: "unknown", fields },
+      { formId: "constructor", fields },
+      { formId: "inquiry", fields: { ...fields, reply_to: "invalid" } },
+    ]) {
+      expect(await submit(invalid)).toMatchObject({
+        data: { ok: false, error: "invalid_payload" },
+      });
+    }
+    expect(await submit({ formId: "inquiry", fields, website_url: "bot" })).toMatchObject({
+      data: { ok: false, error: "spam_rejected" },
+    });
+    expect(await runtime.inspect.storage.list("contacts")).toHaveLength(0);
+    expect(await submit({ formId: "inquiry", fields, tags: ["client-controlled"] })).toMatchObject({
+      data: { ok: true, created: true },
+    });
+    expect(await submit({ formId: "inquiry", fields })).toMatchObject({
+      data: { ok: true, created: false },
+    });
+    expect(await runtime.inspect.storage.list("contacts")).toMatchObject([
+      {
+        data: {
+          email: "lead@example.com",
+          name: "Lead Example",
+          source: "inquiry",
+          tags: ["inquiry"],
+          timeline: expect.arrayContaining([
+            expect.objectContaining({ type: "note", summary: "Hello" }),
+          ]),
+        },
+      },
+    ]);
+  });
+
   it("merges concurrent lead updates without replacing the existing contact", async () => {
     const runtime = await createPluginRuntimeTestHost();
     host = runtime;

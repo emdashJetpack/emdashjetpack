@@ -4,6 +4,8 @@ import { JETPACK_CRM_PLUGIN_ID, jetpackPluginBasePath } from "../plugin-paths.ts
 interface Props {
   pluginBasePath?: string;
   source?: string;
+  formId?: string;
+  messageLabel?: string;
   tags?: Array<string>;
   submitLabel?: string;
   class?: string;
@@ -12,6 +14,8 @@ interface Props {
 const {
   pluginBasePath = jetpackPluginBasePath(JETPACK_CRM_PLUGIN_ID),
   source = "website",
+  formId,
+  messageLabel,
   tags = [],
   submitLabel = "Subscribe",
   class: className = "",
@@ -26,6 +30,7 @@ const tagList = JSON.stringify(tags);
   method="post"
   aria-label="Lead capture"
   data-jetpack-lead
+  data-form-id={formId}
 >
   <label>
     <span>Email</span>
@@ -35,6 +40,12 @@ const tagList = JSON.stringify(tags);
     <span>Name</span>
     <input type="text" name="name" autocomplete="name" />
   </label>
+  {messageLabel && (
+    <label>
+      <span>{messageLabel}</span>
+      <textarea name="notes" maxlength="2000"></textarea>
+    </label>
+  )}
   <div class="jetpack-lead-hp" aria-hidden="true">
     <label>
       <span>Website</span>
@@ -64,13 +75,16 @@ const tagList = JSON.stringify(tags);
         button.disabled = true;
       }
       const data = new FormData(form);
-      const payload = {
+      const fields = {
         email: String(data.get("email") ?? ""),
         name: String(data.get("name") ?? "") || undefined,
-        source,
-        tags: JSON.parse(tags),
-        website_url: String(data.get("website_url") ?? ""),
+        notes: String(data.get("notes") ?? "") || undefined,
       };
+      const website_url = String(data.get("website_url") ?? "");
+      const formId = form.dataset.formId;
+      const payload = formId
+        ? { formId, fields, website_url }
+        : { ...fields, source, tags: JSON.parse(tags), website_url };
       try {
         const response = await fetch(form.action, {
           method: "POST",

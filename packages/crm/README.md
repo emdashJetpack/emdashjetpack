@@ -2,6 +2,51 @@
 
 Open **CRM contacts** in the EmDash admin sidebar. The page uses the host's `plugins:manage` permission. Admins can add a contact, find contacts by email prefix or stage, update details and tags, and record follow-up notes. The activity timeline shows lead submissions, stage changes, and notes. Separate tags with a pipe (`|`).
 
+## Configurable lead forms
+
+In CRM plugin settings, save **Lead form definitions** as a JSON object keyed by form ID. Set the required email field name and optional name and notes field names. Use the optional tags array for tags assigned by the definition. The CRM records the form ID as the source. Submissions use the same validation and email deduplication as the existing lead endpoint.
+
+```json
+{
+  "contact": {
+    "email": "email",
+    "name": "name",
+    "notes": "notes",
+    "tags": ["contact"]
+  },
+  "wordpress-inquiry": {
+    "email": "your-email",
+    "name": "your-name",
+    "notes": "your-message"
+  }
+}
+```
+
+In Astro, render the existing form component with the matching ID. The component sends the field names `email`, `name`, and `notes`. Set `messageLabel` to display the message box.
+
+```astro
+---
+import LeadCaptureForm from "@emdashjetpack/astro/components/LeadCaptureForm.astro";
+---
+
+<LeadCaptureForm formId="contact" submitLabel="Send inquiry" messageLabel="Message" />
+```
+
+When replacing a WordPress shortcode or form block on a migrated page, copy its labels into the Astro page and use the component above. To keep a form running on WordPress or another provider, configure its server-side webhook or adapter to send JSON to `/_emdash/api/plugins/<crm-plugin-id>/leads` using the runtime plugin ID. Map its submission to the payload below. Forward the honeypot value as `website_url` when the source form provides one.
+
+```json
+{
+  "formId": "wordpress-inquiry",
+  "fields": {
+    "your-email": "visitor@example.test",
+    "your-name": "Site visitor",
+    "your-message": "Please contact me."
+  }
+}
+```
+
+Handle the response by checking `data.ok`. Unknown IDs and invalid fields return `invalid_payload`. To disable a named form, remove its definition. Clients that submit the existing flat lead payload can keep using it.
+
 ## Companies and saved segments
 
 Open **CRM companies** to create a company and maintain its email, phone, and notes. Use **Assign company** on a contact to find and link its company. A contact has one company at a time. Its company page lists linked contacts and tasks.
@@ -235,7 +280,7 @@ The reference was Automattic's Jetpack CRM 6.8.7. This package uses an independe
 | ----------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Activation installs CRM tables and sets up the admin workflow. Contact records, tags, and activity use CRM-owned data tables. | The existing sandboxed plugin declares its contact collection and Block Kit admin page. Existing lead records are readable without a storage rewrite. The package declares `users:read` and `email:send` for staff reminders. Online invoice checkout restricts outbound requests to `api.stripe.com`, `api.paystack.co`, and `api.flutterwave.com`. |
 | Contact views, role-based permissions, tags, activity, and mapped CSV import.                                                 | The admin route uses EmDash's plugin-management permission. The package supports contact creation and editing, stage and email filters, activity, and an insert-only contact CSV import. WordPress-specific roles, owners, aliases, custom fields, contact merge and deletion, and historical activity import remain outside this port.              |
-| Lead form shortcodes, blocks, and integrations.                                                                               | Existing Astro lead forms post to the public capture endpoint. Form definitions, WordPress shortcodes, and third-party form integrations require separate work.                                                                                                                                                                                      |
+| Lead form shortcodes, blocks, and integrations.                                                                               | Named definitions map submitted fields into the existing lead endpoint. Astro provides the embed, and WordPress and other form providers can forward via server-side adapters.                                                                                                                                                                       |
 | Companies, saved segments, and scheduled follow-up tasks.                                                                     | CRM storage holds company links, segment definitions, and company or contact tasks. The EmDash scheduler delivers staff reminders. Tasks have a date-filtered agenda and week and month views.                                                                                                                                                       |
 | Quotes, invoice line items, taxes, payments, refunds, and client portal documents.                                            | The admin supports issuing quotes and invoices, recording quote decisions, itemized taxes, and invoice transactions. The portal checks the linked subscriber against the document recipient or an explicit company grant.                                                                                                                            |
 | REST APIs, WooCommerce sync, mail, and automation.                                                                            | The contact port uses a private Block Kit route and the existing leads endpoint. The scheduled DashCommerce relay covers customer, order, refund, and optional invoice sync. WordPress API compatibility, campaign automation, and paid extensions remain unported.                                                                                  |
@@ -244,7 +289,7 @@ The reference was Automattic's Jetpack CRM 6.8.7. This package uses an independe
 
 | Workflow                                 | Current state                                                                                                                      | Acceptance needed for parity                                                                                               |
 | ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| Contacts, lead capture, and activity     | Contact records, tags, stages, notes, an existing site lead form, and replay-safe CSV import                                       | Configurable lead forms, custom fields, contact owners, aliases, merges, and portable contact export                       |
+| Contacts, lead capture, and activity     | Contact records, tags, stages, notes, an existing site lead form, and replay-safe CSV import                                       | Custom fields, contact owners, aliases, merges, and portable contact export                                                |
 | Companies and segments                   | Company records, WordPress company and contact relationship import, and saved all/any segments                                     | Expand segment conditions to custom fields and deeper purchase criteria                                                    |
 | Tasks and calendar                       | Date-filtered agenda, week and month views, assigned tasks, completion, and email reminders                                        | Add further staff permissions and historical task migration                                                                |
 | Quotes, invoices, and transactions       | Staff-issued documents, payments, DashCommerce reconciliation, and WordPress billing, attachment, and custom field imports         | —                                                                                                                          |
