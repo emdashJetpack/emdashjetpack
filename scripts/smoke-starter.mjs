@@ -45,14 +45,25 @@ const { values } = parseArgs({
     npm: { type: "boolean" },
     "registry-core": { type: "string" },
     "registry-newsletter": { type: "string" },
+    "registry-ai": { type: "string" },
+    "registry-memberships": { type: "string" },
   },
 });
 const testNpmPackages = values.npm;
 const registryCoreVersion = values["registry-core"];
 const registryNewsletterVersion = values["registry-newsletter"];
-assert.ok(!testNpmPackages || !registryNewsletterVersion, "Choose one Newsletter install source");
+const registryAiVersion = values["registry-ai"];
+const registryMembershipVersion = values["registry-memberships"];
+assert.ok(
+  !testNpmPackages ||
+    !(registryNewsletterVersion || registryAiVersion || registryMembershipVersion),
+  "Choose one add-on install source",
+);
 const coreSlug = "emdashjetpack";
 const newsletterSlug = "emdashjetpack-newsletter";
+const aiSlug = "emdashjetpack-ai";
+const membershipSlug = "emdashjetpack-memberships";
+let membershipId = membershipSlug;
 let coreId = coreSlug;
 const coreRoute = (subpath) => `/_emdash/api/plugins/${coreId}/${subpath}`;
 const scratch = mkdtempSync(join(tmpdir(), "jetpack-starter-smoke-"));
@@ -1857,7 +1868,7 @@ async function verifyMembership(origin) {
     .getSetCookie()
     .find((line) => line.startsWith("jetpack_member="));
   if (!memberCookie) {
-    const probe = await request(origin, "/_emdash/api/plugins/emdashjetpack-memberships/session", {
+    const probe = await request(origin, `/_emdash/api/plugins/${membershipId}/session`, {
       method: "POST",
       headers: { "Content-Type": "application/json", Origin: origin },
       body: JSON.stringify({ token: fixtureToken }),
@@ -1883,7 +1894,7 @@ async function verifyMembership(origin) {
   const [, token] = cookie.split("=");
   assert.match(token, /^[a-f0-9]{48}$/);
   runLocalSql(`UPDATE options SET value = json_set(value, '$.expiresAt', '2000-01-01T00:00:00.000Z')
-    WHERE name = 'plugin:emdashjetpack-memberships:mbr:session:${token}'`);
+    WHERE name = 'plugin:${membershipId}:mbr:session:${token}'`);
   const expired = await request(origin, protectedPath, { headers: { Cookie: cookie } });
   assert.equal(expired.status, 200);
   assert.equal(expired.headers.get("Cache-Control"), "private, no-store");
@@ -2131,6 +2142,18 @@ try {
           '        { ...jetpackLinkMonitor, entrypoint: "./.emdash/link-monitor.mjs", allowedHosts },',
       );
   }
+  for (const [version, name, addon] of [
+    [registryAiVersion, "jetpackAi", "ai"],
+    [registryMembershipVersion, "jetpackMemberships", "memberships"],
+  ]) {
+    if (!version) {
+      continue;
+    }
+    const importLine = `import ${name} from "@emdashjetpack/${addon}";\n`;
+    const registration = `        ${name},\n`;
+    assert.ok(config.includes(importLine) && config.includes(registration));
+    config = config.replace(importLine, "").replace(registration, "");
+  }
   if (registryCoreVersion) {
     assert.ok(
       config.includes('import jetpack from "emdashjetpack";') &&
@@ -2220,6 +2243,7 @@ try {
           ...process.env,
           PUBLIC_JETPACK_CORE_PLUGIN_ID: coreId,
           PUBLIC_JETPACK_NEWSLETTER_PLUGIN_ID: newsletterId,
+          PUBLIC_JETPACK_MEMBERSHIPS_PLUGIN_ID: membershipId,
           ASTRO_DEV_BACKGROUND: "0",
           ASTRO_TELEMETRY_DISABLED: "1",
           EMDASH_ENCRYPTION_KEY: crmEncryptionKey,
@@ -2273,6 +2297,32 @@ try {
       await installFromRegistry(origin, adminHeaders, newsletterSlug, registryNewsletterVersion),
       newsletterId,
     );
+  }
+  if (registryMembershipVersion) {
+    membershipId = await installFromRegistry(
+      origin,
+      adminHeaders,
+      membershipSlug,
+      registryMembershipVersion,
+    );
+  }
+  if (registryAiVersion) {
+    const aiId = await installFromRegistry(origin, adminHeaders, aiSlug, registryAiVersion);
+    const base = `/_emdash/api/plugins/${aiId}`;
+    const health = await request(origin, `${base}/health`, { headers: adminHeaders });
+    assert.equal(health.status, 200);
+    assert.deepEqual((await health.json()).data, { ok: true, pluginId: aiId });
+    const action = await postJson(
+      origin,
+      `${base}/editor-translate`,
+      {},
+      { headers: adminHeaders },
+    );
+    assert.deepEqual(action.toast, {
+      type: "error",
+      message: "Enable translation in Editorial AI settings.",
+    });
+    console.log("Verified registry AI dispatches the authenticated translation action.");
   }
   // The runtime reads the canonical site URL on startup, and dev setup just created it.
   await stopServer();
