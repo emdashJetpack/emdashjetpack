@@ -194,7 +194,17 @@ Run \`pnpm deploy\` from the generated site.
 writeFileSync(join(target, "package.json"), `${JSON.stringify(manifest, null, "\t")}\n`);
 writeFileSync(
   join(target, "pnpm-workspace.yaml"),
-  "allowBuilds:\n  esbuild: true\n  workerd: true\n",
+  [
+    "allowBuilds:",
+    "  esbuild: true",
+    "  workerd: true",
+    "overrides:",
+    '  "emdash@1.8.0>htmlparser2": 12.0.0',
+    '  "svgo@4.1.0>css-select": 7.0.0',
+    '  "css-select@7.0.0>css-what": 8.1.0',
+    '  "svgo@4.1.0>css-what": 8.1.0',
+    "",
+  ].join("\n"),
 );
 
 console.log(`Created an EmDash Jetpack site at ${target}`);

@@ -10,6 +10,11 @@ catalog:
 overrides:
   vite@*: "catalog:"
   vitest@*: "catalog:"
+  # Remove these once EmDash and SVGO declare patched dependency ranges.
+  "emdash@1.8.0>htmlparser2": 12.0.0
+  "svgo@4.1.0>css-select": 7.0.0
+  "css-select@7.0.0>css-what": 8.1.0
+  "svgo@4.1.0>css-what": 8.1.0
 peerDependencyRules:
   allowAny:
     - vitest
