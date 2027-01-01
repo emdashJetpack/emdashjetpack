@@ -50,11 +50,22 @@ async function listTasks(
   const location = await taskLocation(ctx, scope);
   if (!location.valid) {
     return {
-      blocks: [taskList(agenda), blocks.context("The linked contact or company is unavailable.")],
+      blocks: [taskList(agenda), blocks.context("Invalid task link.")],
     };
   }
-  const from = filter.day ? `${filter.day}T00:00:00.000Z` : undefined;
-  const to = from ? new Date(Date.parse(from) + DAY_MS).toISOString() : undefined;
+  const { view } = filter;
+  const day = filter.day || (view === "agenda" ? "" : new Date().toISOString().slice(0, 10));
+  const from = new Date(day);
+  if (view === "week") {
+    from.setUTCDate(from.getUTCDate() - ((from.getUTCDay() + 6) % 7));
+  }
+  const to = new Date(from);
+  if (view === "month") {
+    from.setUTCDate(1);
+    to.setUTCMonth(to.getUTCMonth() + 1, 1);
+  } else {
+    to.setUTCDate(to.getUTCDate() + (view === "week" ? 7 : 1));
+  }
   const related = Boolean(scope.contactId || scope.companyId);
   const { items, cursor } = await tasks(ctx).query({
     where: {
@@ -62,7 +73,12 @@ async function listTasks(
       ...(scope.companyId && { companyId: scope.companyId }),
       ...(!related && filter.visibility === "agenda" && { showInAgenda: true }),
       ...(filter.status !== "all" && { status: filter.status }),
-      ...(from && to && { startsAt: { gte: from, lt: to } }),
+      ...(day && {
+        startsAt: {
+          gte: from.getUTCFullYear() < 0 ? "0000" : from.toISOString(),
+          ...(to.getUTCFullYear() <= 9999 && { lt: to.toISOString() }),
+        },
+      }),
     },
     orderBy: { startsAt: "asc" },
     limit: PAGE_SIZE,
@@ -88,7 +104,13 @@ async function listTasks(
       blocks.form({
         blockId: filterAction,
         fields: [
-          elements.dateInput("day", "Starting on (UTC)", { initialValue: filter.day }),
+          elements.select(
+            "view",
+            "View",
+            ["Agenda", "Week", "Month"].map((label) => ({ value: label.toLowerCase(), label })),
+            { initialValue: view },
+          ),
+          elements.dateInput("day", "Date in view (UTC)", { initialValue: day }),
           ...(!related
             ? [
                 elements.select(
@@ -225,24 +247,16 @@ async function saveTask(
   const linked = task ?? (scope.success ? scope.data : agenda);
   const response = () => (edit ? showTask(ctx, id) : newTask(ctx, linked, email));
   if (edit && (stored?.revision !== edit.revision || task?.reminderState === "sending")) {
-    return feedback(
-      await response(),
-      "error",
-      "The task changed or a reminder is being sent. Try again.",
-    );
+    return feedback(await response(), "error", "Task changed or reminder is sending.");
   }
   const parsed = safeParseCrm(crmTaskEditor, action.values);
   if (!parsed.success || !(await taskLocation(ctx, linked)).valid) {
-    return feedback(
-      await response(),
-      "error",
-      "Check the task name, dates, times, and linked record.",
-    );
+    return feedback(await response(), "error", "Check the task details.");
   }
   const fields = parsed.data;
   const user = await ctx.users?.getByEmail(fields.assignee.toLowerCase());
   if (user?.role !== CRM_ADMIN_ROLE) {
-    return feedback(await response(), "error", "Choose an EmDash administrator as the assignee.");
+    return feedback(await response(), "error", "Assign an EmDash administrator.");
   }
   const startsAt = `${fields.day}T${fields.time}:00.000Z`;
   const endsAt = fields.endDay ? `${fields.endDay}T${fields.endTime}:00.000Z` : undefined;
@@ -279,7 +293,7 @@ async function saveTask(
   return feedback(
     await showTask(ctx, id),
     saved.applied ? "success" : "error",
-    saved.applied ? "Task saved." : "The task changed. Review it and try again.",
+    saved.applied ? "Task saved." : "The task changed. Try again.",
   );
 }
 
