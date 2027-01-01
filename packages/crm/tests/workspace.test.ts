@@ -157,3 +157,61 @@ it("creates contact tasks, hides selected tasks from the agenda, and sends just 
   expect(emails[0]).toMatchObject({ to: "crm-staff@example.test", subject: "CRM task reminder" });
   expect(JSON.stringify(emails[0])).not.toContain("buyer@example.test");
 });
+
+it("browses task starts by UTC week and month through the CRM admin route", async () => {
+  const admin = await host.fixtures.user({ email: "calendar-admin@example.test", role: "admin" });
+  const subscriber = await host.fixtures.user({
+    email: "calendar-reader@example.test",
+    role: "subscriber",
+  });
+  const create = (title: string, day: string, time: string, assignee = admin.email) =>
+    host.admin.submit(tasks, "task-create::", { title, day, time, assignee });
+
+  const assigned = await create("Monday start", "2032-02-23", "00:00");
+  expect(assigned.toast).toMatchObject({ type: "success" });
+  expect(await create("Sunday end", "2032-02-29", "23:59")).toHaveProperty("toast.type", "success");
+  expect(await create("March follow-up", "2032-03-01", "00:00")).toHaveProperty(
+    "toast.type",
+    "success",
+  );
+  expect(await create("Prior week", "2032-02-22", "23:59")).toHaveProperty("toast.type", "success");
+  expect(await create("Invalid assignee", "2032-02-23", "09:00", subscriber.email)).toHaveProperty(
+    "toast.type",
+    "error",
+  );
+
+  const input = { view: "week", day: "2032-02-29" };
+  const week = await host.admin.submit(tasks, "task-filter::", input);
+  const visible = JSON.stringify(week);
+  expect(visible).toContain("Monday start");
+  expect(visible).toContain("Sunday end");
+  expect(visible).not.toContain("March follow-up");
+  expect(visible).not.toContain("Prior week");
+
+  const month = JSON.stringify(
+    await host.admin.submit(tasks, "task-filter::", { ...input, view: "month" }),
+  );
+  expect(month).toContain("Prior week");
+  expect(month).not.toContain("March follow-up");
+
+  const following = await host.admin.submit(tasks, "task-filter::", {
+    ...input,
+    day: "2032-03-01",
+  });
+  expect(JSON.stringify(following)).toContain("March follow-up");
+
+  await host.admin.act(tasks, "task-status", { value: buttonValue(assigned, "task-status") });
+  const completed = await host.admin.submit(tasks, "task-filter::", {
+    ...input,
+    status: "complete",
+  });
+  expect(JSON.stringify(completed)).toContain("Monday start");
+  expect(JSON.stringify(completed)).not.toContain("Sunday end");
+
+  const denied = await host.actions.routes.request("admin", {
+    user: subscriber,
+    headers: { "X-EmDash-Request": "1" },
+    body: { type: "form_submit", action_id: "task-filter::", values: input },
+  });
+  expect(denied.status).toBe(403);
+});

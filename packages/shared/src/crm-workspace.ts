@@ -104,6 +104,7 @@ export const crmTaskEditor = valPipe(
 );
 export const crmAgendaFilter = valObject({
   ...crmTaskScope.entries,
+  view: valOptional(crmPicklist(["agenda", "week", "month"]), "agenda"),
   status: valOptional(crmPicklist(["open", "complete", "all"]), "open"),
   visibility: valOptional(crmPicklist(["agenda", "all"]), "agenda"),
   day: crmOptionalDate,
