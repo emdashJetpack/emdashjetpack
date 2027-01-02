@@ -59,3 +59,5 @@ Customize the subject and body of client attachment alerts while preserving the 
 Customize staff attachment alert subjects and bodies while preserving the authenticated staff attachment link.
 
 Browse CRM task starts by UTC week or month, with the existing task filters.
+
+Add configurable lead form definitions and map external submissions through the existing CRM lead endpoint.

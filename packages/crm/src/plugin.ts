@@ -1,6 +1,13 @@
+import {
+  crmInputMap,
+  crmLimitedString,
+  crmOptionalString,
+  object,
+  safeParseCrm,
+} from "../../shared/src/crm-validation.js";
 import { CrmContactRecordSchema, LeadSubmissionSchema } from "../../shared/src/crm-contacts.js";
 import { pluginRoute } from "emdash/plugin";
-import type { SandboxedPlugin } from "emdash/plugin";
+import type { PluginContext, SandboxedPlugin } from "emdash/plugin";
 
 import { adminRoute } from "./admin/contacts.js";
 import { billingExportRoute } from "./billing-export.js";
@@ -11,6 +18,58 @@ import { filesRoute } from "./files.js";
 import { hostedInvoiceWebhook } from "./hosted-invoice-payment.js";
 import { stripeInvoiceWebhook } from "./stripe-invoice-payment.js";
 import { ensureTaskSchedule, sendTaskReminders, TASK_REMINDERS } from "./tasks.js";
+
+const formSubmission = object({
+  formId: crmLimitedString(128),
+  fields: crmInputMap,
+  website_url: crmOptionalString,
+});
+const formDefinition = object({
+  email: crmLimitedString(128),
+  name: crmOptionalString,
+  notes: crmOptionalString,
+  tags: LeadSubmissionSchema.entries.tags,
+});
+
+async function leadInput(input: unknown, ctx: PluginContext) {
+  if (!input || typeof input !== "object" || !("formId" in input)) {
+    return input;
+  }
+
+  const submission = safeParseCrm(formSubmission, input);
+  if (!submission.success) {
+    return;
+  }
+  const { formId, fields, website_url } = submission.data;
+  const setting = await ctx.settings.get<string>("leadForms");
+  if (!setting) {
+    return;
+  }
+
+  let definitions: unknown;
+  try {
+    definitions = JSON.parse(setting);
+  } catch {
+    return;
+  }
+  const forms = safeParseCrm(crmInputMap, definitions);
+  if (!forms.success || !Object.hasOwn(forms.data, formId)) {
+    return;
+  }
+  const form = safeParseCrm(formDefinition, forms.data[formId]);
+  if (!form.success) {
+    return;
+  }
+  const { email, name, notes, tags } = form.data;
+  return {
+    email: fields[email],
+    name: name ? fields[name] : undefined,
+    notes: notes ? fields[notes] : undefined,
+    tags,
+    source: formId,
+    website_url,
+  };
+}
 
 const plugin: SandboxedPlugin = {
   hooks: {
@@ -38,7 +97,7 @@ const plugin: SandboxedPlugin = {
       methods: ["POST"],
       request: { body: "json", maxBytes: 8192 },
       handler: async (routeCtx, ctx) => {
-        const parsed = LeadSubmissionSchema.safeParse(routeCtx.input);
+        const parsed = LeadSubmissionSchema.safeParse(await leadInput(routeCtx.input, ctx));
         if (!parsed.success) {
           return { ok: false, error: "invalid_payload" };
         }

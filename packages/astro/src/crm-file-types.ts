@@ -38,42 +38,46 @@ export type CrmFileInput =
   | ({ operation: "replace"; replacement: FileUpload } & FileEdit)
   | ({ operation: "upload"; owner?: CrmFileOwner } & FileUpload);
 
-const fileResult = union([
-  object({
-    view: literal("list"),
-    label: string(),
-    items: array(
-      object({
-        title: string(),
-        description: string(),
-        visibility: picklist(["private", "shared"]),
-        contentKey: optional(string()),
-        id: string(),
-        revision: optional(string()),
-        uploaderEmail: optional(string()),
-      }),
-    ),
-    canUpload: optional(boolean()),
-    canShare: optional(boolean()),
-    cursor: optional(string()),
-  }),
-  object({
-    view: literal("download"),
-    filename: string(),
-    content: string(),
-  }),
-  object({
-    view: picklist([
-      "unlinked",
-      "invalid",
-      "missing",
-      "updated",
-      "conflict",
-      "unavailable",
-      "upload-disabled",
-    ]),
-  }),
-]);
+function createFileResultSchema() {
+  return union([
+    object({
+      view: literal("list"),
+      label: string(),
+      items: array(
+        object({
+          title: string(),
+          description: string(),
+          visibility: picklist(["private", "shared"]),
+          contentKey: optional(string()),
+          id: string(),
+          revision: optional(string()),
+          uploaderEmail: optional(string()),
+        }),
+      ),
+      canUpload: optional(boolean()),
+      canShare: optional(boolean()),
+      cursor: optional(string()),
+    }),
+    object({
+      view: literal("download"),
+      filename: string(),
+      content: string(),
+    }),
+    object({
+      view: picklist([
+        "unlinked",
+        "invalid",
+        "missing",
+        "updated",
+        "conflict",
+        "unavailable",
+        "upload-disabled",
+      ]),
+    }),
+  ]);
+}
+
+const fileResult = /* @__PURE__ */ createFileResultSchema();
 
 export type CrmFileResult = InferOutput<typeof fileResult>;
 

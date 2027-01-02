@@ -19,6 +19,12 @@
 
   "admin": {
     "settingsSchema": {
+      "leadForms": {
+        "type": "string",
+        "label": "Lead form definitions",
+        "description": "JSON keyed by form ID. For each form, map email and optional name and notes to submitted field names. Set optional tags.",
+        "multiline": true,
+      },
       "clientPortalUploads": {
         "type": "boolean",
         "label": "Allow clients to upload files",
