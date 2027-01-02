@@ -1,5 +1,13 @@
 import { safeParseCrm } from "../../../shared/src/crm-validation.js";
-import { blocks, elements, buttonRow, contextResponse } from "./block-kit.js";
+import {
+  textEntry,
+  field,
+  form,
+  blocks,
+  elements,
+  buttonRow,
+  contextResponse,
+} from "./block-kit.js";
 import type { Block, BlockResponse } from "@emdash-cms/blocks/server";
 import type { PluginContext } from "emdash/plugin";
 
@@ -62,13 +70,9 @@ async function companyPage(
             : []),
         ])
       : buttonRow("company-new", "Add company", { style: "primary" }),
-    blocks.form({
-      blockId: searchAction,
-      fields: [
-        elements.textInput("search", "Company name starts with", { initialValue: search.search }),
-      ],
-      submit: { actionId: searchAction, label: "Find companies" },
-    }),
+    form(searchAction, "Find companies", [
+      elements.textInput("search", "Company name starts with", { initialValue: search.search }),
+    ]),
     ...items.map(({ id, data }) => {
       const name = data.email ? `${data.name} · ${data.email}` : data.name;
       if (!contact) {
@@ -112,16 +116,12 @@ async function companyPage(
 }
 
 function companyForm(actionId: string, data?: CrmCompany) {
-  return blocks.form({
-    blockId: actionId,
-    fields: [
-      elements.textInput("name", "Company name", { initialValue: data?.name ?? "" }),
-      elements.textInput("email", "Company email", { initialValue: data?.email ?? "" }),
-      elements.textInput("phone", "Phone", { initialValue: data?.phone ?? "" }),
-      elements.textInput("notes", "Notes", { initialValue: data?.notes ?? "", multiline: true }),
-    ],
-    submit: { label: data ? "Save company" : "Create company", actionId },
-  });
+  return form(actionId, data ? "Save company" : "Create company", [
+    elements.textInput("name", "Company name", { initialValue: data?.name ?? "" }),
+    elements.textInput("email", "Company email", { initialValue: data?.email ?? "" }),
+    elements.textInput("phone", "Phone", { initialValue: data?.phone ?? "" }),
+    textEntry("notes", "Notes", data?.notes, true),
+  ]);
 }
 
 function newCompany(): BlockResponse {
@@ -151,14 +151,14 @@ async function showCompany(
       buttonRow("company-list", "All companies"),
       blocks.header(saved.value.name),
       blocks.fields([
-        { label: "Company ID", value: id },
+        field("Company ID", id),
         ...(source
           ? [
-              { label: "WordPress company ID", value: source.id },
-              ...(source.status ? [{ label: "WordPress status", value: source.status }] : []),
-              ...(source.address ? [{ label: "Address", value: source.address }] : []),
+              field("WordPress company ID", source.id),
+              ...(source.status ? [field("WordPress status", source.status)] : []),
+              ...(source.address ? [field("Address", source.address)] : []),
               ...(source.secondaryAddress
-                ? [{ label: "Secondary address", value: source.secondaryAddress }]
+                ? [field("Secondary address", source.secondaryAddress)]
                 : []),
             ]
           : []),

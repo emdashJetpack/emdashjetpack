@@ -61,3 +61,5 @@ Customize staff attachment alert subjects and bodies while preserving the authen
 Browse CRM task starts by UTC week or month, with the existing task filters.
 
 Add configurable lead form definitions and map external submissions through the existing CRM lead endpoint.
+
+Configure contact text fields and move a contact profile between sites using versioned JSON.

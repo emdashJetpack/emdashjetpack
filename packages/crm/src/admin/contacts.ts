@@ -1,5 +1,19 @@
+import {
+  crmInputMap,
+  crmNormalizedEmail,
+  crmText,
+  safeParseCrm,
+} from "../../../shared/src/crm-validation.js";
 import type { CrmInputMap } from "../../../shared/src/crm-validation.js";
-import { blocks, elements, buttonRow, contextResponse } from "./block-kit.js";
+import {
+  textEntry,
+  field,
+  form,
+  blocks,
+  elements,
+  buttonRow,
+  contextResponse,
+} from "./block-kit.js";
 import type { Block, BlockResponse } from "@emdash-cms/blocks/server";
 import { CRM_FILE_JSON_BYTES } from "../../../astro/src/crm-file-types.js";
 import { wordpressDetailsAction } from "../wordpress-billing-details.js";
@@ -42,10 +56,6 @@ function stageLabel(value: CrmContactRecord["stage"]) {
   return stageOptions.find((stage) => stage.value === value)?.label ?? value;
 }
 
-function error(message: string) {
-  return { type: "error", message } as const;
-}
-
 async function listContacts(
   ctx: PluginContext,
   input: CrmContactFilter = { stage: "", email: "" },
@@ -63,18 +73,19 @@ async function listContacts(
     blocks.header("CRM contacts"),
     blocks.actions([
       elements.button("new", "Add contact", { style: "primary" }),
-      elements.button("import", "Import WordPress CSV"),
+      elements.button("import", "Import contacts"),
     ]),
-    blocks.form({
-      blockId: "contact-filters",
-      fields: [
+    form(
+      "filter",
+      "Filter contacts",
+      [
         elements.textInput("email", "Email starts with", { initialValue: input.email }),
-        elements.select("stage", "Stage", [{ label: "All stages", value: "" }, ...stageOptions], {
+        elements.select("stage", "Stage", [field("All stages", ""), ...stageOptions], {
           initialValue: input.stage,
         }),
       ],
-      submit: { label: "Filter contacts", actionId: "filter" },
-    }),
+      "contact-filters",
+    ),
   ];
   for (const { id, data } of items) {
     const contact = CrmContactRecordSchema.parse(data);
@@ -103,23 +114,48 @@ async function listContacts(
   return { blocks: response };
 }
 
-function contactForm(id: string, record?: CrmContactRecord) {
-  return blocks.form({
-    blockId: id,
-    fields: [
-      elements.textInput("email", "Email", { initialValue: record?.email ?? "" }),
-      elements.textInput("name", "Name", { initialValue: record?.name ?? "" }),
-      elements.select("stage", "Stage", stageOptions, { initialValue: record?.stage ?? "lead" }),
-      elements.textInput("tags", "Tags (separate with |)", {
-        initialValue: record?.tags.join(" | ") ?? "",
-      }),
-      elements.textInput("note", "Add a note", { multiline: true }),
-    ],
-    submit: { label: record ? "Save contact" : "Create contact", actionId: id },
-  });
+async function fieldDefinitions(ctx: PluginContext) {
+  const setting = await ctx.settings.get<string>("contactFields");
+  const matches = (setting ?? "").matchAll(/^([a-z][a-z0-9_-]{0,31})=(.{1,60})$/gm);
+  return new Map(
+    Array.from(matches, ([, key, label]) => [`field_${key}`, label ?? ""] as const).slice(0, 10),
+  );
 }
 
-const backToContacts = () => buttonRow("list", "All contacts");
+const fieldText = crmText(500);
+
+async function customFields(ctx: PluginContext, values: CrmInputMap, existing?: CrmInputMap) {
+  const custom = { ...existing };
+  for (const key of (await fieldDefinitions(ctx)).keys()) {
+    if (values[key] === undefined) {
+      continue;
+    }
+    const parsed = safeParseCrm(fieldText, values[key]);
+    if (!parsed.success) {
+      return;
+    }
+    custom[key] = parsed.data;
+  }
+  return custom;
+}
+
+async function contactForm(ctx: PluginContext, id: string, record?: CrmContactRecord) {
+  return form(id, record ? "Save contact" : "Create contact", [
+    elements.textInput("email", "Email", { initialValue: record?.email ?? "" }),
+    elements.textInput("name", "Name", { initialValue: record?.name ?? "" }),
+    elements.select("stage", "Stage", stageOptions, { initialValue: record?.stage ?? "lead" }),
+    textEntry("tags", "Tags (separate with |)", record?.tags.join(" | ")),
+    elements.textInput("note", "Add a note", { multiline: true }),
+    ...Array.from(await fieldDefinitions(ctx), ([key, label]) => {
+      const value = record?.customFields?.[key];
+      return elements.textInput(key, label, {
+        initialValue: typeof value === "string" ? value : "",
+      });
+    }),
+  ]);
+}
+
+const backToContacts = () => buttonRow("list", "Contacts");
 
 async function showContact(
   ctx: PluginContext,
@@ -129,7 +165,7 @@ async function showContact(
 ): Promise<BlockResponse> {
   const stored = await contacts(ctx).getVersioned(id);
   if (!stored) {
-    return { ...(await listContacts(ctx)), toast: error("This contact could not be found.") };
+    return feedback(await listContacts(ctx), "error", "Contact not found.");
   }
   const contact = CrmContactRecordSchema.parse(stored.value);
   const company = contact.companyId ? await companies(ctx).get(contact.companyId) : null;
@@ -147,7 +183,8 @@ async function showContact(
       backToContacts(),
       blocks.header(contact.name?.slice(0, 120) || "Contact details"),
       blocks.context(`Source: ${contact.source || "Unknown"}`),
-      contactForm(`save:${id}:${stored.revision}`, contact),
+      await contactForm(ctx, `save:${id}:${stored.revision}`, contact),
+      buttonRow("export", "Export JSON", { value: { id } }),
       blocks.actions([
         elements.button("commerce-orders", "DashCommerce orders", { value: { id } }),
         elements.button("task-list", "Contact tasks", { value: { contactId: id } }),
@@ -174,10 +211,10 @@ async function showContact(
         .map(({ at, summary, type }) =>
           blocks.fields([
             { label: eventLabels[type], value: summary },
-            { label: "Recorded at (UTC)", value: at },
+            field("Recorded at (UTC)", at),
           ]),
         ),
-      ...(contact.timeline.length ? [] : [blocks.context("No activity yet.")]),
+      ...(contact.timeline.length ? [] : [blocks.context("No activity.")]),
       ...(start
         ? [
             buttonRow("open", "Older activity", {
@@ -190,26 +227,53 @@ async function showContact(
   };
 }
 
-function newContactPage(): BlockResponse {
-  return { blocks: [backToContacts(), blocks.header("Add contact"), contactForm("create")] };
+async function newContactPage(ctx: PluginContext): Promise<BlockResponse> {
+  return {
+    blocks: [backToContacts(), blocks.header("Add contact"), await contactForm(ctx, "create")],
+  };
 }
 
 function importPage(messages: Array<string> = []): BlockResponse {
   return {
     blocks: [
       backToContacts(),
-      blocks.header("Import WordPress contacts"),
-      blocks.context(
-        "Paste up to 50 contact rows with the CSV header. Contacts with a matching email are skipped.",
-      ),
+      blocks.header("Import contacts"),
+      blocks.context("Paste CSV or JSON."),
       ...messages.map((text) => blocks.banner({ variant: "alert", description: text })),
-      blocks.form({
-        blockId: "wordpress-import",
-        fields: [elements.textInput("csv", "Contacts CSV", { multiline: true })],
-        submit: { label: "Import contacts", actionId: "import" },
-      }),
+      form(
+        "import",
+        "Import contacts",
+        [elements.textInput("csv", "CSV or JSON", { multiline: true })],
+        "wordpress-import",
+      ),
     ],
   };
+}
+
+function portableContact(input: string) {
+  try {
+    const parsed = safeParseCrm(
+      crmInputMap,
+      new TextEncoder().encode(input).length <= 49_152 && JSON.parse(input),
+    );
+    if (parsed.data?.version === 1) {
+      const { email, name, stage, tags, customFields } = parsed.data;
+      const now = new Date().toISOString();
+      return CrmContactRecordSchema.safeParse({
+        email: safeParseCrm(crmNormalizedEmail, email).data,
+        name,
+        nameManaged: true,
+        stage,
+        tags,
+        customFields,
+        source: "contact-import",
+        createdAt: now,
+        updatedAt: now,
+      }).data;
+    }
+  } catch {
+    return;
+  }
 }
 
 async function addContact(
@@ -218,17 +282,18 @@ async function addContact(
   staffBase?: string,
 ): Promise<BlockResponse> {
   const parsed = CrmContactFieldsSchema.safeParse(values);
-  if (!parsed.success) {
-    return { ...newContactPage(), toast: error("Check the email and contact fields.") };
+  const custom = await customFields(ctx, values);
+  if (!parsed.success || !custom) {
+    return feedback(await newContactPage(ctx), "error", "Check contact fields.");
   }
-  const id = await createContact(contacts(ctx), newManagedContact(parsed.data, "manual"));
+  const id = await createContact(contacts(ctx), {
+    ...newManagedContact(parsed.data, "manual"),
+    customFields: custom,
+  });
   if (!id) {
-    return { ...newContactPage(), toast: error("A contact already uses that email.") };
+    return feedback(await newContactPage(ctx), "error", "Email already in use.");
   }
-  return {
-    ...(await showContact(ctx, id, undefined, staffBase)),
-    toast: { type: "success", message: "Contact created." },
-  };
+  return feedback(await showContact(ctx, id, undefined, staffBase), "success", "Contact created.");
 }
 
 async function saveContact(
@@ -240,9 +305,10 @@ async function saveContact(
 ): Promise<BlockResponse> {
   const collection = contacts(ctx);
   const stored = await collection.getVersioned(id);
-  const changed = error("This contact changed. Review the current details and try again.");
+  const current = () => showContact(ctx, id, undefined, staffBase);
+  const changed = async () => feedback(await current(), "error", "Contact changed. Try again.");
   if (stored?.revision !== revision) {
-    return { ...(await showContact(ctx, id, undefined, staffBase)), toast: changed };
+    return changed();
   }
 
   const contact = CrmContactRecordSchema.parse(stored.value);
@@ -251,11 +317,9 @@ async function saveContact(
     ...values,
     tags: tagsUnchanged ? "" : values.tags,
   });
-  if (!parsed.success) {
-    return {
-      ...(await showContact(ctx, id, undefined, staffBase)),
-      toast: error("Check the email and contact fields."),
-    };
+  const custom = await customFields(ctx, values, contact.customFields);
+  if (!parsed.success || !custom) {
+    return feedback(await current(), "error", "Check contact fields.");
   }
 
   const { note, ...fields } = parsed.data;
@@ -276,6 +340,7 @@ async function saveContact(
       ...contact,
       ...fields,
       name: fields.name || undefined,
+      customFields: custom,
       nameManaged: true,
       portalUserId: fields.email === contact.email ? contact.portalUserId : undefined,
       portalCompanyIds: fields.email === contact.email ? contact.portalCompanyIds : undefined,
@@ -285,22 +350,16 @@ async function saveContact(
       timeline,
     });
     if (!saved.applied) {
-      return { ...(await showContact(ctx, id, undefined, staffBase)), toast: changed };
+      return await changed();
     }
   } catch (error_) {
     const existing = await contactByEmail(collection, fields.email);
     if (!existing || existing.id === id) {
       throw error_;
     }
-    return {
-      ...(await showContact(ctx, id, undefined, staffBase)),
-      toast: error("A contact already uses that email."),
-    };
+    return feedback(await current(), "error", "Email already in use.");
   }
-  return {
-    ...(await showContact(ctx, id, undefined, staffBase)),
-    toast: { type: "success", message: "Contact saved." },
-  };
+  return feedback(await current(), "success", "Contact saved.");
 }
 
 export const adminRoute = pluginRoute({
@@ -391,15 +450,32 @@ export const adminRoute = pluginRoute({
         );
       }
       if (action.action_id === "new") {
-        return newContactPage();
+        return newContactPage(ctx);
       }
       if (action.action_id === "import") {
         return importPage();
       }
-      if (action.action_id === "open") {
+      if (action.action_id === "open" || action.action_id === "export") {
         const selection = CrmActivitySelectionSchema.safeParse(action.value);
         if (selection.success) {
-          return showContact(ctx, selection.data.id, selection.data.before, staffBase);
+          const { id, before } = selection.data;
+          if (action.action_id === "export") {
+            const record = await contacts(ctx).get(id);
+            if (record) {
+              const { email, name, stage, tags, customFields } =
+                CrmContactRecordSchema.parse(record);
+              const code = JSON.stringify({ version: 1, email, name, stage, tags, customFields });
+              return {
+                blocks: [
+                  buttonRow("open", "Contact details", { value: { id } }),
+                  new TextEncoder().encode(code).length <= 49_152
+                    ? blocks.code({ code })
+                    : blocks.context("Profile exceeds 48 KiB."),
+                ],
+              };
+            }
+          }
+          return showContact(ctx, id, before, staffBase);
         }
       }
       if (action.action_id === "page") {
@@ -420,7 +496,19 @@ export const adminRoute = pluginRoute({
         return addContact(ctx, action.values, staffBase);
       }
       if (action.action_id === "import") {
-        const { errors, records } = readWordPressContacts(action.values.csv);
+        const input = action.values.csv;
+        if (typeof input === "string" && input.trimStart().startsWith("{")) {
+          const record = portableContact(input);
+          const id = record && (await createContact(contacts(ctx), record));
+          return id
+            ? feedback(
+                await showContact(ctx, id, undefined, staffBase),
+                "success",
+                "Contact imported.",
+              )
+            : feedback(importPage(), "error", "Invalid or duplicate contact.");
+        }
+        const { errors, records } = readWordPressContacts(input);
         if (errors.length) {
           return importPage(errors);
         }

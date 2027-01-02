@@ -1,6 +1,6 @@
 import { transactions as crmTransactions } from "../transactions.js";
 import { safeParseCrm } from "../../../shared/src/crm-validation.js";
-import { blocks, elements, contextResponse } from "./block-kit.js";
+import { field, blocks, elements, contextResponse } from "./block-kit.js";
 import type { BlockResponse } from "@emdash-cms/blocks/server";
 import type { PluginContext, SandboxedRouteContext } from "emdash/plugin";
 
@@ -66,7 +66,7 @@ export async function transactionAction(
       blocks: [
         blocks.header("CRM transactions"),
         recipient
-          ? blocks.fields([{ label: "Account", value: recipient.name }])
+          ? blocks.fields([field("Account", recipient.name)])
           : blocks.context("Choose a contact or company to record a transaction."),
         blocks.actions(
           recipient

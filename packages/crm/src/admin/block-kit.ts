@@ -12,12 +12,6 @@ export const blocks = {
   }),
   fields: (fields) => ({ type: "fields", fields }),
   actions: (elements) => ({ type: "actions", elements }),
-  form: ({ fields, submit, blockId }) => ({
-    type: "form",
-    fields,
-    submit: { action_id: submit.actionId, label: submit.label },
-    ...(blockId !== undefined && { block_id: blockId }),
-  }),
   table: ({ columns, rows, pageActionId, nextCursor, emptyText }) => ({
     type: "table",
     columns,
@@ -38,7 +32,7 @@ export const blocks = {
   }),
 } satisfies Pick<
   typeof blockSdk,
-  "header" | "context" | "section" | "fields" | "actions" | "form" | "table" | "banner" | "code"
+  "header" | "context" | "section" | "fields" | "actions" | "table" | "banner" | "code"
 >;
 
 type CrmElements = Pick<
@@ -96,4 +90,29 @@ export function buttonRow(...args: Parameters<CrmElements["button"]>) {
 
 export function contextResponse(text: string) {
   return { blocks: [blocks.context(text)] };
+}
+
+export function form(
+  actionId: string,
+  label: string,
+  fields: Parameters<typeof blockSdk.form>[0]["fields"],
+  blockId = actionId,
+) {
+  return {
+    type: "form",
+    block_id: blockId,
+    fields,
+    submit: { action_id: actionId, label },
+  } as const;
+}
+
+export function field(label: string, value: string) {
+  return { label, value };
+}
+
+export function textEntry(id: string, label: string, value?: string, multiline?: boolean) {
+  return elements.textInput(id, label, {
+    initialValue: value ?? "",
+    ...(multiline && { multiline }),
+  });
 }

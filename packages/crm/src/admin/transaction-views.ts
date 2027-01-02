@@ -1,4 +1,4 @@
-import { blocks, elements } from "./block-kit.js";
+import { form, elements } from "./block-kit.js";
 
 import type { BillingEntry } from "../../../shared/src/crm-billing.js";
 import { amountLabel, billingToday } from "../billing.js";
@@ -25,29 +25,23 @@ export function transactionRow(
 }
 
 export function transactionForm(actionId: string, currency?: string) {
-  return blocks.form({
-    blockId: actionId,
-    fields: [
-      elements.select(
-        "kind",
-        "Transaction type",
-        [
-          { value: "payment", label: "Payment received" },
-          { value: "refund", label: "Refund issued" },
-          { value: "credit", label: "Credit note" },
-        ],
-        { initialValue: "payment" },
-      ),
-      ...(currency
-        ? []
-        : [elements.textInput("currency", "Currency code", { placeholder: "NGN" })]),
-      elements.textInput("amount", currency ? `Amount (${currency})` : "Amount"),
-      elements.textInput("reference", "Transaction or credit note reference"),
-      elements.dateInput("occurredOn", "Transaction date", { initialValue: billingToday() }),
-      ...(currency
-        ? []
-        : [elements.textInput("description", "Description (optional)", { multiline: true })]),
-    ],
-    submit: { actionId, label: "Record transaction" },
-  });
+  return form(actionId, "Record transaction", [
+    elements.select(
+      "kind",
+      "Transaction type",
+      [
+        { value: "payment", label: "Payment received" },
+        { value: "refund", label: "Refund issued" },
+        { value: "credit", label: "Credit note" },
+      ],
+      { initialValue: "payment" },
+    ),
+    ...(currency ? [] : [elements.textInput("currency", "Currency code", { placeholder: "NGN" })]),
+    elements.textInput("amount", currency ? `Amount (${currency})` : "Amount"),
+    elements.textInput("reference", "Transaction or credit note reference"),
+    elements.dateInput("occurredOn", "Transaction date", { initialValue: billingToday() }),
+    ...(currency
+      ? []
+      : [elements.textInput("description", "Description (optional)", { multiline: true })]),
+  ]);
 }

@@ -1,7 +1,7 @@
 import { commerceOrders } from "../commerce.js";
 import { validatedStorage } from "../../../shared/src/validated-storage.js";
 import { withContactParse, safeParseCrm } from "../../../shared/src/crm-validation.js";
-import { blocks, elements, buttonRow } from "./block-kit.js";
+import { form, blocks, elements, buttonRow } from "./block-kit.js";
 import type { BlockResponse } from "@emdash-cms/blocks/server";
 import type { PluginContext } from "emdash/plugin";
 
@@ -52,44 +52,40 @@ async function listSegments(ctx: PluginContext, cursor?: string): Promise<BlockR
 }
 
 function segmentForm(actionId: string, segment?: CrmSegment, companyName?: string) {
-  return blocks.form({
-    blockId: actionId,
-    fields: [
-      elements.textInput("name", "Segment name", { initialValue: segment?.name ?? "" }),
-      elements.select(
-        "mode",
-        "Match",
-        [
-          { value: "all", label: "All conditions" },
-          { value: "any", label: "Any condition" },
-        ],
-        { initialValue: segment?.mode ?? "all" },
-      ),
-      elements.select("stage", "Stage", [{ value: "", label: "Any stage" }, ...stageOptions], {
-        initialValue: segment?.stage ?? "",
-      }),
-      ...(companyName
-        ? [
-            elements.toggle("companyOnly", `Company is ${companyName}`, {
-              initialValue: true,
-            }),
-          ]
-        : []),
-      elements.textInput("tag", "Has tag", { initialValue: segment?.tag ?? "" }),
-      elements.textInput("email", "Email starts with", { initialValue: segment?.email ?? "" }),
-      elements.select(
-        "orders",
-        "DashCommerce order history",
-        [
-          { value: "", label: "Any" },
-          { value: "yes", label: "Has synced orders" },
-          { value: "no", label: "Has no synced orders" },
-        ],
-        { initialValue: segment?.orders ?? "" },
-      ),
-    ],
-    submit: { actionId, label: "Save segment" },
-  });
+  return form(actionId, "Save segment", [
+    elements.textInput("name", "Segment name", { initialValue: segment?.name ?? "" }),
+    elements.select(
+      "mode",
+      "Match",
+      [
+        { value: "all", label: "All conditions" },
+        { value: "any", label: "Any condition" },
+      ],
+      { initialValue: segment?.mode ?? "all" },
+    ),
+    elements.select("stage", "Stage", [{ value: "", label: "Any stage" }, ...stageOptions], {
+      initialValue: segment?.stage ?? "",
+    }),
+    ...(companyName
+      ? [
+          elements.toggle("companyOnly", `Company is ${companyName}`, {
+            initialValue: true,
+          }),
+        ]
+      : []),
+    elements.textInput("tag", "Has tag", { initialValue: segment?.tag ?? "" }),
+    elements.textInput("email", "Email starts with", { initialValue: segment?.email ?? "" }),
+    elements.select(
+      "orders",
+      "DashCommerce order history",
+      [
+        { value: "", label: "Any" },
+        { value: "yes", label: "Has synced orders" },
+        { value: "no", label: "Has no synced orders" },
+      ],
+      { initialValue: segment?.orders ?? "" },
+    ),
+  ]);
 }
 
 async function newSegment(ctx: PluginContext, companyId?: string): Promise<BlockResponse> {

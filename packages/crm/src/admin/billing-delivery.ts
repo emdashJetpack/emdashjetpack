@@ -6,7 +6,7 @@ import {
   safeParseCrm,
 } from "../../../shared/src/crm-validation.js";
 import { validatedStorage } from "../../../shared/src/validated-storage.js";
-import { blocks, elements, contextResponse, buttonRow } from "./block-kit.js";
+import { field, form, blocks, elements, contextResponse, buttonRow } from "./block-kit.js";
 import type { BlockResponse } from "@emdash-cms/blocks/server";
 import type { PluginContext, SandboxedRouteContext } from "emdash/plugin";
 
@@ -100,7 +100,7 @@ export async function billingDeliveryAction(
     const actionId = `billing-send:${documentId}:${version}:${generateRandomToken(16)}`;
     const sendControls = doc.contactId
       ? [
-          blocks.fields([{ label: "Recipient email", value: recipient }]),
+          blocks.fields([field("Recipient email", recipient)]),
           buttonRow(actionId, "Send portal link", {
             confirm: {
               title: "Send portal link?",
@@ -112,21 +112,17 @@ export async function billingDeliveryAction(
         ]
       : [
           blocks.context("Use the linked email of a company representative."),
-          blocks.form({
-            blockId: actionId,
-            fields: [
-              elements.textInput("recipient", "Representative’s email", {
-                initialValue: recipient,
-              }),
-            ],
-            submit: { actionId, label: "Send portal link" },
-          }),
+          form(actionId, "Send portal link", [
+            elements.textInput("recipient", "Representative’s email", {
+              initialValue: recipient,
+            }),
+          ]),
         ];
     return {
       blocks: [
         buttonRow("billing-open", `Back to ${doc.kind}`, { value: { id: documentId } }),
         blocks.header("Deliver in portal"),
-        blocks.fields([{ label: "Document", value: documentReference(doc, documentId) }]),
+        blocks.fields([field("Document", documentReference(doc, documentId))]),
         ...(url
           ? [
               blocks.code({ code: url }),
@@ -136,7 +132,7 @@ export async function billingDeliveryAction(
         ...(email
           ? [
               blocks.header("Email preview"),
-              blocks.fields([{ label: "Subject", value: email.subject }]),
+              blocks.fields([field("Subject", email.subject)]),
               blocks.code({ code: email.text }),
               ...(ctx.email
                 ? sendControls
@@ -148,9 +144,9 @@ export async function billingDeliveryAction(
         ...(items.length ? [blocks.header("Recent deliveries")] : []),
         ...items.map(({ data }) =>
           blocks.fields([
-            { label: "Recipient", value: data.recipient },
-            { label: "Status", value: deliveryStatus[data.status] },
-            { label: "Attempted at (UTC)", value: data.startedAt },
+            field("Recipient", data.recipient),
+            field("Status", deliveryStatus[data.status]),
+            field("Attempted at (UTC)", data.startedAt),
           ]),
         ),
       ],

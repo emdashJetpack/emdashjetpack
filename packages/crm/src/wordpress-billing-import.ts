@@ -16,7 +16,7 @@ import {
 } from "../../shared/src/crm-validation.js";
 import type { CrmInputMap, InferOutput } from "../../shared/src/crm-validation.js";
 import { transactions as crmTransactions } from "./transactions.js";
-import { blocks, elements, contextResponse } from "./admin/block-kit.js";
+import { form, blocks, elements, contextResponse } from "./admin/block-kit.js";
 import type { BlockResponse } from "@emdash-cms/blocks/server";
 import type { PluginContext, SandboxedRouteContext } from "emdash/plugin";
 import {
@@ -120,16 +120,12 @@ function view() {
   return {
     blocks: [
       blocks.header("Import WordPress CRM"),
-      blocks.form({
-        blockId: actionId,
-        fields: [
-          elements.textInput("batch", "Jetpack CRM export batch", { multiline: true }),
-          elements.textInput("companies", "Company ID mapping (optional JSON)", {
-            multiline: true,
-          }),
-        ],
-        submit: { actionId, label: "Import records" },
-      }),
+      form(actionId, "Import records", [
+        elements.textInput("batch", "Jetpack CRM export batch", { multiline: true }),
+        elements.textInput("companies", "Company ID mapping (optional JSON)", {
+          multiline: true,
+        }),
+      ]),
     ],
   };
 }

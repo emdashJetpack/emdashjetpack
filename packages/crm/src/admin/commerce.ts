@@ -1,5 +1,5 @@
 import { commerceOrders } from "../commerce.js";
-import { blocks, elements, buttonRow, contextResponse } from "./block-kit.js";
+import { field, blocks, elements, buttonRow, contextResponse } from "./block-kit.js";
 import type { BlockResponse } from "@emdash-cms/blocks/server";
 import type { PluginContext } from "emdash/plugin";
 
@@ -61,12 +61,12 @@ export async function commerceContactAction(
           ? [buttonRow("billing-open", "View CRM invoice", { value: { id: invoiceId } })]
           : []),
         blocks.fields([
-          { label: "Store", value: snapshot.source },
-          { label: "Order status", value: order.status },
-          { label: "Payment status", value: order.paymentStatus },
-          { label: "Total", value: minorUnits(order.total) },
-          { label: "Paid", value: minorUnits(order.paidTotal) },
-          { label: "Refunded", value: minorUnits(order.refundedTotal) },
+          field("Store", snapshot.source),
+          field("Order status", order.status),
+          field("Payment status", order.paymentStatus),
+          field("Total", minorUnits(order.total)),
+          field("Paid", minorUnits(order.paidTotal)),
+          field("Refunded", minorUnits(order.refundedTotal)),
         ]),
         blocks.header("Line items"),
         ...items

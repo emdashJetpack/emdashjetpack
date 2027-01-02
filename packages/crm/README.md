@@ -2,6 +2,12 @@
 
 Open **CRM contacts** in the EmDash admin sidebar. The page uses the host's `plugins:manage` permission. Admins can add a contact, find contacts by email prefix or stage, update details and tags, and record follow-up notes. The activity timeline shows lead submissions, stage changes, and notes. Separate tags with a pipe (`|`).
 
+## Contact custom fields and portability
+
+Set **Contact custom fields** in CRM plugin settings with one `key=Label` entry per line, such as `region=Region`. Configure up to ten text fields. Use keys starting with a lowercase letter, followed by lowercase letters, digits, underscores, or hyphens. Contact editors accept up to 500 characters per field. Removing a definition hides the field and preserves saved values for export or re-enabling.
+
+Open a contact and choose **Export JSON**. Copy the versioned profile into **Import contacts** on the destination site. The import restores primary email, name, stage, tags, and custom field values. Add matching field definitions to display those values in the destination editor. Existing emails are rejected. The profile format excludes activity, relationships, billing records, and portal permissions.
+
 ## Configurable lead forms
 
 In CRM plugin settings, save **Lead form definitions** as a JSON object keyed by form ID. Set the required email field name and optional name and notes field names. Use the optional tags array for tags assigned by the definition. The CRM records the form ID as the source. Submissions use the same validation and email deduplication as the existing lead endpoint.
