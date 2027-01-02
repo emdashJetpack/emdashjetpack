@@ -1,4 +1,12 @@
 import {
+  conflictView,
+  invalidView,
+  missingView,
+  unlinkedView,
+  updatedView,
+  uploadDisabledView,
+} from "./views.js";
+import {
   crmLiteral,
   crmNumber,
   exactOptional as valExactOptional,
@@ -132,7 +140,7 @@ export const filesRoute = pluginRoute({
   request: { body: "json", maxBytes: CRM_FILE_JSON_BYTES },
   handler: async ({ input, user }, ctx): Promise<CrmFileResult> => {
     if (!user) {
-      return { view: "unlinked" };
+      return unlinkedView;
     }
     const staff = user.role >= CRM_ADMIN_ROLE;
     const access =
@@ -140,12 +148,12 @@ export const filesRoute = pluginRoute({
         ? await portalAccess(ctx, user.id, user.email.trim().toLowerCase())
         : undefined;
     if (!staff && !access) {
-      return { view: "unlinked" };
+      return unlinkedView;
     }
 
     const parsed = safeParseCrm(fileRequest, input);
     if (!parsed.success) {
-      return { view: "invalid" };
+      return invalidView;
     }
     const request = parsed.data;
     const metadata = crmFiles(ctx);
@@ -185,29 +193,29 @@ export const filesRoute = pluginRoute({
     if (request.operation === "download") {
       const file = await metadata.get(request.id);
       if (!file?.owner || file.contentKey !== request.contentKey) {
-        return { view: "missing" };
+        return missingView;
       }
       if (!staff && file.visibility !== "shared" && file.uploaderId !== user.id) {
-        return { view: "missing" };
+        return missingView;
       }
       if (!(await fileSubject(file.owner))?.label) {
-        return { view: "missing" };
+        return missingView;
       }
       const keys = partIds(file.contentKey ?? request.id, file.parts);
       const parts = await fileContents(ctx).getMany(keys);
       const chunks = keys.map((key) => parts.get(key)?.content);
       if (!chunks.length || chunks.some((chunk) => !chunk)) {
-        return { view: "missing" };
+        return missingView;
       }
       return { view: "download", filename: file.filename, content: chunks.join("") };
     }
     const subject = request.owner ?? (access && (`contact:${access.contactId}` as const));
     if (!subject) {
-      return { view: "missing" };
+      return missingView;
     }
     const scope = await fileSubject(subject);
     if (!scope?.label) {
-      return { view: "missing" };
+      return missingView;
     }
     const document = scope.documentId;
     const uploadsEnabled = () => ctx.settings.get<boolean>("clientPortalUploads");
@@ -242,7 +250,7 @@ export const filesRoute = pluginRoute({
     };
     if (request.operation === "list") {
       if (request.uploads && !access) {
-        return { view: "unlinked" };
+        return unlinkedView;
       }
       const filter = request.uploads
         ? { uploaderId: user.id }
@@ -285,14 +293,14 @@ export const filesRoute = pluginRoute({
     if (request.operation !== "upload") {
       const { id, revision, operation, shared, replacement } = request;
       if (operation === "visibility" ? !staff : !document) {
-        return { view: staff ? "invalid" : "unlinked" };
+        return staff ? invalidView : unlinkedView;
       }
       const file = await metadata.getVersioned(id);
       if (file?.value.owner !== subject || (!staff && file.value.uploaderId !== user.id)) {
-        return { view: "missing" };
+        return missingView;
       }
       if (file.revision !== revision) {
-        return { view: "conflict" };
+        return conflictView;
       }
       const old = file.value;
       // Keep the row ID retired on removal so a WordPress replay cannot restore its link.
@@ -300,20 +308,20 @@ export const filesRoute = pluginRoute({
       let staged: Array<string> = [];
       if (operation === "visibility") {
         if (shared === undefined || (shared && scope.canShare === false)) {
-          return { view: "invalid" };
+          return invalidView;
         }
         next = { ...old, visibility: shared ? ("shared" as const) : ("private" as const) };
       } else if (operation === "replace") {
         if (!replacement) {
-          return { view: "invalid" };
+          return invalidView;
         }
         if (!staff && (await uploadsEnabled()) !== true) {
-          return { view: "upload-disabled" };
+          return uploadDisabledView;
         }
         const { content, title, description } = replacement;
         const filename = checkFileContent(replacement.filename, content);
         if (!filename) {
-          return { view: "invalid" };
+          return invalidView;
         }
         const contentKey = generateRandomToken(16);
         staged = partIds(contentKey, Math.ceil(content.length / PART_SIZE));
@@ -361,16 +369,16 @@ export const filesRoute = pluginRoute({
           );
         }
       }
-      return { view: saved.applied ? "updated" : "conflict" };
+      return saved.applied ? updatedView : conflictView;
     }
     if (!staff && (await uploadsEnabled()) !== true) {
-      return { view: "upload-disabled" };
+      return uploadDisabledView;
     }
 
     const { content, description, title } = request;
     const filename = checkFileContent(request.filename, content);
     if (!filename) {
-      return { view: "invalid" };
+      return invalidView;
     }
     const applied = await storeCrmFile(
       ctx,
@@ -388,6 +396,6 @@ export const filesRoute = pluginRoute({
     if (applied) {
       await notify("uploaded", filename);
     }
-    return { view: applied ? "updated" : "conflict" };
+    return applied ? updatedView : conflictView;
   },
 });

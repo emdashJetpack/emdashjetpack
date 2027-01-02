@@ -1,5 +1,5 @@
 import { commerceOrders } from "../commerce.js";
-import { field, blocks, elements, buttonRow, contextResponse } from "./block-kit.js";
+import { recordRow, field, blocks, elements, buttonRow, contextResponse } from "./block-kit.js";
 import type { BlockResponse } from "@emdash-cms/blocks/server";
 import type { PluginContext } from "emdash/plugin";
 
@@ -14,7 +14,7 @@ function minorUnits({ amount, currency }: { amount: number; currency: string }) 
   return `${currency} ${formatAmount(amount, commerceCurrencyPrecision(currency))}`;
 }
 
-const backToContact = (id: string) => buttonRow("open", "Back to contact", { value: { id } });
+const backToContact = (id: string) => recordRow("open", "Back to contact", id);
 
 export async function commerceContactAction(
   ctx: PluginContext,
@@ -55,11 +55,9 @@ export async function commerceContactAction(
       invoice.commerce.orderId === order.id;
     return {
       blocks: [
-        buttonRow("commerce-orders", "All orders", { value: { id } }),
+        recordRow("commerce-orders", "All orders", id),
         blocks.header(`DashCommerce order ${order.orderNumber}`),
-        ...(canOpenInvoice
-          ? [buttonRow("billing-open", "View CRM invoice", { value: { id: invoiceId } })]
-          : []),
+        ...(canOpenInvoice ? [recordRow("billing-open", "View CRM invoice", invoiceId)] : []),
         blocks.fields([
           field("Store", snapshot.source),
           field("Order status", order.status),

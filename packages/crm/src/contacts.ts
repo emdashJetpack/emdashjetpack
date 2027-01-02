@@ -1,5 +1,7 @@
 import type { PluginContext } from "emdash/plugin";
 
+import { crmSelection } from "../../shared/src/crm-workspace.js";
+import { safeParseCrm } from "../../shared/src/crm-validation.js";
 import { contactStages } from "../../shared/src/crm-contacts.js";
 import type { CrmContactRecord, CrmContactFields } from "../../shared/src/crm-contacts.js";
 import { generateRandomToken } from "../../shared/src/crypto.js";
@@ -12,7 +14,7 @@ export const stageOptions = contactStages.map((value) => ({
 export function contacts(ctx: PluginContext) {
   const collection = ctx.storage.contacts;
   if (!collection) {
-    throw new Error("CRM contacts storage is unavailable.");
+    throw new Error("Contacts unavailable.");
   }
   return collection;
 }
@@ -21,14 +23,23 @@ export function contactByEmail(collection: ReturnType<typeof contacts>, email: s
   return collection.query({ where: { email }, limit: 1 }).then(({ items }) => items[0]);
 }
 
+export async function aliasOwner(ctx: PluginContext, email: string) {
+  return safeParseCrm(crmSelection, await ctx.storage.contact_aliases?.get(email)).data?.id;
+}
+
+export async function contactIdentity(ctx: PluginContext, email: string) {
+  return (await contactByEmail(contacts(ctx), email))?.id ?? (await aliasOwner(ctx, email));
+}
+
 export function companyPortalGrants(contact: CrmContactRecord) {
   return (contact.portalUserId && contact.portalCompanyIds) || [];
 }
 
-export async function createContact(
-  collection: ReturnType<typeof contacts>,
-  record: CrmContactRecord,
-) {
+export async function createContact(ctx: PluginContext, record: CrmContactRecord) {
+  if (await aliasOwner(ctx, record.email)) {
+    return;
+  }
+  const collection = contacts(ctx);
   const id = generateRandomToken(16);
   try {
     const saved = await collection.compareAndSet(id, null, record);

@@ -12,7 +12,7 @@ import { CrmContactRecordSchema } from "../../shared/src/crm-contacts.js";
 import { commerceOrderSchema, commerceSyncSchema } from "../../shared/src/crm-commerce.ts";
 import type { CommerceCustomer, CommerceOrder } from "../../shared/src/crm-commerce.ts";
 import { commerceInvoiceSettings, syncCommerceInvoice } from "./commerce-invoice.js";
-import { contactByEmail, contacts, createContact } from "./contacts.js";
+import { contactIdentity, contacts, createContact } from "./contacts.js";
 
 type CustomerLink = { contactId: string };
 export type SyncedOrder = CommerceOrder & { contactId: string; source: string; createdAt: string };
@@ -48,13 +48,12 @@ async function linkCustomer(
     return linked.contactId;
   }
 
-  const collection = contacts(ctx);
-  const existing = await contactByEmail(collection, customer.email);
+  const existing = await contactIdentity(ctx, customer.email);
   const now = new Date().toISOString();
   const name = [customer.firstName, customer.lastName].filter(Boolean).join(" ").slice(0, 120);
   const id =
-    existing?.id ??
-    (await createContact(collection, {
+    existing ??
+    (await createContact(ctx, {
       email: customer.email,
       name: name || undefined,
       stage: "lead",
@@ -64,7 +63,7 @@ async function linkCustomer(
       updatedAt: now,
       timeline: [{ at: now, type: "created", summary: "Imported from DashCommerce" }],
     })) ??
-    (await contactByEmail(collection, customer.email))?.id;
+    (await contactIdentity(ctx, customer.email));
   if (!id) {
     throw new Error("Could not link DashCommerce contact.");
   }

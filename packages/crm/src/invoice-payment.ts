@@ -1,3 +1,4 @@
+import { conflictView } from "./views.js";
 import type { PluginContext } from "emdash/plugin";
 
 import type { BillingDocument, InvoicePaymentProvider } from "../../shared/src/crm-billing.js";
@@ -57,10 +58,10 @@ export async function invoiceCheckout(
   const { provider: requested, checkOnly = false, payerEmail } = options;
   const pending = activeProvider(stored.value);
   if (pending && requested && pending !== requested) {
-    return { view: "conflict" };
+    return conflictView;
   }
   if (checkOnly && !pending) {
-    return { view: "conflict" };
+    return conflictView;
   }
   const provider = pending ?? requested ?? "stripe";
   return provider === "stripe"

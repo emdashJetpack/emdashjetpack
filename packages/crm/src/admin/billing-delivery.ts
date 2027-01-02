@@ -6,7 +6,15 @@ import {
   safeParseCrm,
 } from "../../../shared/src/crm-validation.js";
 import { validatedStorage } from "../../../shared/src/validated-storage.js";
-import { field, form, blocks, elements, contextResponse, buttonRow } from "./block-kit.js";
+import {
+  recordRow,
+  field,
+  form,
+  blocks,
+  elements,
+  contextResponse,
+  buttonRow,
+} from "./block-kit.js";
 import type { BlockResponse } from "@emdash-cms/blocks/server";
 import type { PluginContext, SandboxedRouteContext } from "emdash/plugin";
 
@@ -120,7 +128,7 @@ export async function billingDeliveryAction(
         ];
     return {
       blocks: [
-        buttonRow("billing-open", `Back to ${doc.kind}`, { value: { id: documentId } }),
+        recordRow("billing-open", `Back to ${doc.kind}`, documentId),
         blocks.header("Deliver in portal"),
         blocks.fields([field("Document", documentReference(doc, documentId))]),
         ...(url

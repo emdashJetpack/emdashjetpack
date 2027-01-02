@@ -1,5 +1,7 @@
 import { safeParseCrm } from "../../../shared/src/crm-validation.js";
 import {
+  recordRow,
+  recordButton,
   textEntry,
   field,
   form,
@@ -60,7 +62,7 @@ async function companyPage(
     blocks.header(heading),
     contact
       ? blocks.actions([
-          elements.button("open", "Back to contact", { value: { id: contact.id } }),
+          recordButton("open", "Back to contact", contact.id),
           ...(!portal && contact.companyId
             ? [
                 elements.button("company-assign", "Remove primary company", {
@@ -77,7 +79,7 @@ async function companyPage(
       const name = data.email ? `${data.name} · ${data.email}` : data.name;
       if (!contact) {
         return blocks.section(name, {
-          accessory: elements.button("company-open", "View company", { value: { id } }),
+          accessory: recordButton("company-open", "View company", id),
         });
       }
       const value = { id: contact.id, revision: contact.revision, companyId: id };
@@ -169,7 +171,7 @@ async function showCompany(
         elements.button("billing-list", "Billing documents", { value: { companyId: id } }),
         elements.button("transactions-list", "Transactions", { value: { companyId: id } }),
         ...staffFilesLink(staffBase, "company", id),
-        elements.button("segment-new", "Create company segment", { value: { id } }),
+        recordButton("segment-new", "Create company segment", id),
       ]),
       blocks.header("Contacts"),
       ...people.items.map(({ id: contactId, data }) => {
@@ -178,7 +180,7 @@ async function showCompany(
         return blocks.section(
           companyPortalGrants(contact).includes(id) ? `${name} · Company portal access` : name,
           {
-            accessory: elements.button("open", "View contact", { value: { id: contactId } }),
+            accessory: recordButton("open", "View contact", contactId),
           },
         );
       }),
@@ -223,7 +225,7 @@ async function contactCompanies(ctx: PluginContext, value: unknown): Promise<Blo
   return {
     blocks: [
       blocks.header("Company relationships"),
-      buttonRow("open", "Back to contact", { value: { id } }),
+      recordRow("open", "Back to contact", id),
       ...companyIds.flatMap((companyId) => {
         const company = records.get(companyId);
         return company

@@ -1,4 +1,5 @@
 import {
+  recordButton,
   textEntry,
   field,
   form,
@@ -80,7 +81,7 @@ export async function listDocuments(
         return blocks.section(
           `${data.title} · ${data.recipient.name} · ${billingStatus(data, total, date)}`,
           {
-            accessory: elements.button("billing-open", `View ${kind}`, { value: { id } }),
+            accessory: recordButton("billing-open", `View ${kind}`, id),
           },
         );
       }),
@@ -318,14 +319,14 @@ export async function showDocument(
         ...(doc.issuedAt ? [field("Issued on (UTC)", doc.issuedAt.slice(0, 10))] : []),
       ]),
       blocks.actions([
-        elements.button("billing-preview", "Preview document", { value: { id } }),
+        recordButton("billing-preview", "Preview document", id),
         ...pdfActions(id, staffBase),
         ...staffFilesLink(staffBase, "document", id),
         ...(doc.wordpress
-          ? [elements.button("wordpress-document-details", "WordPress details", { value: { id } })]
+          ? [recordButton("wordpress-document-details", "WordPress details", id)]
           : []),
         ...(deliveryAvailable(doc)
-          ? [elements.button("billing-delivery", "Deliver in portal", { value: { id } })]
+          ? [recordButton("billing-delivery", "Deliver in portal", id)]
           : []),
         ...(commerce
           ? [
@@ -458,10 +459,10 @@ export async function previewDocument(
   return {
     blocks: [
       blocks.actions([
-        elements.button("billing-open", `Back to ${doc.kind}`, { value: { id } }),
+        recordButton("billing-open", `Back to ${doc.kind}`, id),
         ...pdfActions(id, staffBase),
         ...(deliveryAvailable(doc)
-          ? [elements.button("billing-delivery", "Deliver in portal", { value: { id } })]
+          ? [recordButton("billing-delivery", "Deliver in portal", id)]
           : []),
       ]),
       blocks.header("Document preview"),
