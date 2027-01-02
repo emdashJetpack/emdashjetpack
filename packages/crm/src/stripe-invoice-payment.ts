@@ -1,3 +1,4 @@
+import { conflictView, notPayableView, pendingPaymentView, updatedView } from "./views.js";
 import { safeParseCrm } from "../../shared/src/crm-validation.js";
 import { pluginResponse, pluginRoute } from "emdash/plugin";
 import type { PluginContext } from "emdash/plugin";
@@ -132,12 +133,12 @@ export async function stripeInvoiceCheckout(
   const collection = documents(ctx);
   const amount = stripePayableAmount(stored.value);
   if (stored.value.kind !== "invoice" || !amount) {
-    return { view: "not-payable" };
+    return notPayableView;
   }
   const doc = stored.value;
   const credentials = await stripeCredentials(ctx);
   if (!credentials) {
-    return { view: doc.stripeCheckout ? "payment-pending" : "not-payable" };
+    return doc.stripeCheckout ? pendingPaymentView : notPayableView;
   }
   const { key, portalUrl, live } = credentials;
 
@@ -152,14 +153,14 @@ export async function stripeInvoiceCheckout(
       revision !== stored.revision &&
       revision !== attempt.invoiceRevision
     ) {
-      return { view: "conflict" };
+      return conflictView;
     }
     if (!attempt) {
       if (reconcileOnly || stored.revision !== revision) {
-        return { view: "conflict" };
+        return conflictView;
       }
       if (!doc.recipient.email && !payerEmail) {
-        return { view: "not-payable" };
+        return notPayableView;
       }
       attempt = {
         id: generateRandomToken(16),
@@ -176,7 +177,7 @@ export async function stripeInvoiceCheckout(
         stripeCheckout: attempt,
       });
       if (!saved.applied) {
-        return { view: "conflict" };
+        return conflictView;
       }
       record = { value: { ...doc, stripeCheckout: attempt }, revision: saved.revision };
     }
@@ -187,14 +188,14 @@ export async function stripeInvoiceCheckout(
     } else {
       // A different API account or mode cannot prove whether the original request created a Session.
       if (attempt.keyHash !== keyHash) {
-        return { view: "payment-pending" };
+        return pendingPaymentView;
       }
       if (now > attempt.expiresAt + 300) {
         session = await recoverStripeSession(ctx, key, attempt);
         if (!session) {
           const { stripeCheckout: _attempt, ...rest } = doc;
           const saved = await collection.compareAndSet(id, record.revision, rest);
-          return { view: saved.applied ? "updated" : "conflict" };
+          return saved.applied ? updatedView : conflictView;
         }
       } else if (
         !reconcileOnly &&
@@ -204,15 +205,15 @@ export async function stripeInvoiceCheckout(
       }
     }
     if (!session || !sessionMatches(id, record.value, session)) {
-      return { view: "payment-pending" };
+      return pendingPaymentView;
     }
 
     if (session.status !== "open") {
       const result = await applyStripeResult(ctx, id, session, new Date().toISOString());
-      return { view: result === "pending" ? "payment-pending" : "updated" };
+      return result === "pending" ? pendingPaymentView : updatedView;
     }
     if (session.payment_status !== "unpaid") {
-      return { view: "payment-pending" };
+      return pendingPaymentView;
     }
     if (!attempt.sessionId) {
       const saved = await collection.compareAndSet(id, record.revision, {
@@ -220,14 +221,14 @@ export async function stripeInvoiceCheckout(
         stripeCheckout: { ...attempt, sessionId: session.id },
       });
       if (!saved.applied) {
-        return { view: "conflict" };
+        return conflictView;
       }
     }
     const url = stripeCheckoutUrl(session);
-    return url && !reconcileOnly ? { view: "checkout", url } : { view: "payment-pending" };
+    return url && !reconcileOnly ? { view: "checkout", url } : pendingPaymentView;
   } catch {
     // Keep the reservation when Stripe's outcome is uncertain so another request cannot double-charge.
-    return { view: "payment-pending" };
+    return pendingPaymentView;
   }
 }
 

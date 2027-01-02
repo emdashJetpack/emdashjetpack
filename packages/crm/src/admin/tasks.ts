@@ -1,5 +1,5 @@
 import { parse as valParse, safeParseCrm } from "../../../shared/src/crm-validation.js";
-import { textEntry, field, form, blocks, elements, buttonRow } from "./block-kit.js";
+import { recordButton, textEntry, field, form, blocks, elements, buttonRow } from "./block-kit.js";
 import type { BlockResponse } from "@emdash-cms/blocks/server";
 import type { PluginContext } from "emdash/plugin";
 
@@ -91,7 +91,7 @@ async function listTasks(
         ? [
             blocks.actions([
               scope.contactId
-                ? elements.button("open", "Back to contact", { value: { id: scope.contactId } })
+                ? recordButton("open", "Back to contact", scope.contactId)
                 : elements.button("company-open", "Back to company", {
                     value: { id: scope.companyId },
                   }),
@@ -136,7 +136,7 @@ async function listTasks(
       ...items.map(({ id, data }) =>
         blocks.section(
           `${data.title} · ${data.startsAt.slice(0, 16).replace("T", " ")} UTC · ${data.status === "open" ? "Open" : "Completed"}`,
-          { accessory: elements.button("task-open", "View task", { value: { id } }) },
+          { accessory: recordButton("task-open", "View task", id) },
         ),
       ),
       ...(items.length ? [] : [blocks.context("No tasks match this view.")]),

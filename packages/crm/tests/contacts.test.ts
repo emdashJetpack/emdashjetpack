@@ -1,5 +1,6 @@
 import { createPluginRuntimeTestHost } from "@emdash-cms/plugin-test";
 import type { PluginRuntimeTestHost } from "@emdash-cms/plugin-test";
+import type { CrmContactRecord } from "../../shared/src/crm-contacts.js";
 import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 
 let host: PluginRuntimeTestHost;
@@ -100,6 +101,77 @@ describe("CRM admin", () => {
     expect(JSON.stringify(await host.admin.submit(page, "filter", { stage: "lead" }))).toContain(
       "No contacts found.",
     );
+  });
+
+  it("claims alternate addresses for one contact and resolves them without granting portal access", async () => {
+    await host.admin.submit(page, "create", contactFields);
+    await host.admin.submit(page, "create", {
+      ...contactFields,
+      email: "other@example.com",
+      name: "Other",
+    });
+    const rows = await host.inspect.storage.list<CrmContactRecord>("contacts");
+    const primary = rows.find(({ data }) => data.email === contactFields.email);
+    const other = rows.find(({ data }) => data.email === "other@example.com");
+    const alias = "alternate@example.com";
+
+    const denied = await host.admin.submit(page, `alias:${other?.id}`, {
+      email: contactFields.email,
+    });
+    expect(denied.toast?.type).toBe("error");
+    const [first, duplicate] = await Promise.all([
+      host.admin.submit(page, `alias:${primary?.id}`, { email: " ALTERNATE@EXAMPLE.COM " }),
+      host.admin.submit(page, `alias:${primary?.id}`, { email: alias }),
+    ]);
+    expect([first.toast?.type, duplicate.toast?.type]).toEqual(
+      expect.arrayContaining(["error", "success"]),
+    );
+    expect(
+      (await host.admin.submit(page, `alias:${other?.id}`, { email: alias })).toast?.type,
+    ).toBe("error");
+    expect(
+      (await host.admin.submit(page, "create", { ...contactFields, email: alias })).toast?.type,
+    ).toBe("error");
+    expect(
+      (await host.admin.submit(page, `alias:${other?.id}`, { email: alias, remove: true })).toast
+        ?.type,
+    ).toBe("error");
+
+    const filtered = await host.admin.submit(page, "filter", { email: "ALTERNATE@EXAMPLE.COM" });
+    expect(filtered.blocks).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ type: "header", text: contactFields.name }),
+      ]),
+    );
+    const lead = await host.actions.routes.request("leads", {
+      body: { email: alias, tags: ["return"] },
+    });
+    expect(await lead.json()).toMatchObject({ data: { contactId: primary?.id, created: false } });
+    expect(await host.inspect.storage.list("contacts")).toHaveLength(2);
+
+    const user = await host.fixtures.user({ email: alias, role: "subscriber" });
+    await host.fixtures.plugin.storage("contacts", primary?.id ?? "", {
+      ...primary?.data,
+      portalUserId: user.id,
+    });
+    expect(
+      await host.transport.invokeRoute(
+        "client-portal",
+        { operation: "list" },
+        {
+          method: "POST",
+          user,
+        },
+      ),
+    ).toEqual({ view: "unlinked" });
+
+    const removed = await host.admin.submit(page, `alias:${primary?.id}`, {
+      email: alias,
+      remove: true,
+    });
+    expect(removed.toast?.type).toBe("success");
+    const absent = await host.admin.submit(page, "filter", { email: alias });
+    expect(JSON.stringify(absent)).toContain("No contacts found.");
   });
 
   it("round-trips custom contact fields through the portable JSON form", async () => {

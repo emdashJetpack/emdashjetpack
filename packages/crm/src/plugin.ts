@@ -13,7 +13,7 @@ import { adminRoute } from "./admin/contacts.js";
 import { billingExportRoute } from "./billing-export.js";
 import { clientPortalRoute } from "./client-portal.js";
 import { commerceSyncRoute } from "./commerce.js";
-import { contactByEmail, contacts, createContact } from "./contacts.js";
+import { contactIdentity, contacts, createContact } from "./contacts.js";
 import { filesRoute } from "./files.js";
 import { hostedInvoiceWebhook } from "./hosted-invoice-payment.js";
 import { stripeInvoiceWebhook } from "./stripe-invoice-payment.js";
@@ -114,17 +114,17 @@ const plugin: SandboxedPlugin = {
         const notes = note ? [{ at: now, type: "note" as const, summary: note }] : [];
 
         for (let attempt = 0; attempt < 12; attempt++) {
-          const row = await contactByEmail(collection, email);
-          if (row) {
-            const current = await collection.getVersioned(row.id);
+          const id = await contactIdentity(ctx, email);
+          if (id) {
+            const current = await collection.getVersioned(id);
             if (!current) {
               continue;
             }
             const contact = CrmContactRecordSchema.parse(current.value);
-            if (contact.email !== email) {
+            if (contact.email !== email && id !== (await contactIdentity(ctx, email))) {
               continue;
             }
-            const saved = await collection.compareAndSet(row.id, current.revision, {
+            const saved = await collection.compareAndSet(id, current.revision, {
               ...contact,
               name: contact.nameManaged ? contact.name : (submission.name ?? contact.name),
               tags: [...new Set([...contact.tags, ...submission.tags])],
@@ -136,7 +136,7 @@ const plugin: SandboxedPlugin = {
               ],
             });
             if (saved.applied) {
-              return { ok: true, contactId: row.id, created: false };
+              return { ok: true, contactId: id, created: false };
             }
             continue;
           }
@@ -154,7 +154,7 @@ const plugin: SandboxedPlugin = {
               ...notes,
             ],
           });
-          const contactId = await createContact(collection, record);
+          const contactId = await createContact(ctx, record);
           if (contactId) {
             return { ok: true, contactId, created: true };
           }

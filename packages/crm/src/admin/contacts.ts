@@ -6,6 +6,8 @@ import {
 } from "../../../shared/src/crm-validation.js";
 import type { CrmInputMap } from "../../../shared/src/crm-validation.js";
 import {
+  recordRow,
+  recordButton,
   textEntry,
   field,
   form,
@@ -36,17 +38,19 @@ import { transactionAction } from "./transactions.js";
 import { billingDeliveryAction } from "./billing-delivery.js";
 import { commerceContactAction } from "./commerce.js";
 import { assignCompany, companies, companyAction, pickCompany } from "./companies.js";
-import { feedback, staffFilesLink } from "./records.js";
+import { feedback, recordEdit, staffFilesLink } from "./records.js";
 import { segmentAction } from "./segments.js";
 import { taskAction } from "./tasks.js";
 import { CRM_ADMIN_ROLE } from "../tasks.js";
 import {
+  aliasOwner,
   contactByEmail,
   contacts,
   createContact,
   newManagedContact,
   stageOptions,
 } from "../contacts.js";
+import { crmSelection } from "../../../shared/src/crm-workspace.js";
 import { importWordPressContacts, readWordPressContacts } from "../wordpress-import.js";
 
 const PAGE_SIZE = 15;
@@ -60,6 +64,18 @@ async function listContacts(
   ctx: PluginContext,
   input: CrmContactFilter = { stage: "", email: "" },
 ) {
+  const alias = input.email && !input.cursor && (await aliasOwner(ctx, input.email));
+  const match =
+    alias &&
+    !(await contactByEmail(contacts(ctx), input.email)) &&
+    (await contacts(ctx).get(alias));
+  if (
+    match &&
+    alias &&
+    (!input.stage || CrmContactRecordSchema.parse(match).stage === input.stage)
+  ) {
+    return showContact(ctx, alias);
+  }
   const { items, cursor } = await contacts(ctx).query({
     where: {
       ...(input.stage && { stage: input.stage }),
@@ -79,7 +95,7 @@ async function listContacts(
       "filter",
       "Filter contacts",
       [
-        elements.textInput("email", "Email starts with", { initialValue: input.email }),
+        elements.textInput("email", "Email prefix or alias", { initialValue: input.email }),
         elements.select("stage", "Stage", [field("All stages", ""), ...stageOptions], {
           initialValue: input.stage,
         }),
@@ -92,7 +108,7 @@ async function listContacts(
     const title = contact.name ? `${contact.name} · ${contact.email}` : contact.email;
     response.push(
       blocks.section(`${title} · ${stageLabel(contact.stage)}`, {
-        accessory: elements.button("open", "View contact", { value: { id } }),
+        accessory: recordButton("open", "View contact", id),
       }),
     );
   }
@@ -141,8 +157,8 @@ async function customFields(ctx: PluginContext, values: CrmInputMap, existing?: 
 
 async function contactForm(ctx: PluginContext, id: string, record?: CrmContactRecord) {
   return form(id, record ? "Save contact" : "Create contact", [
-    elements.textInput("email", "Email", { initialValue: record?.email ?? "" }),
-    elements.textInput("name", "Name", { initialValue: record?.name ?? "" }),
+    textEntry("email", "Email", record?.email),
+    textEntry("name", "Name", record?.name),
     elements.select("stage", "Stage", stageOptions, { initialValue: record?.stage ?? "lead" }),
     textEntry("tags", "Tags (separate with |)", record?.tags.join(" | ")),
     elements.textInput("note", "Add a note", { multiline: true }),
@@ -155,6 +171,39 @@ async function contactForm(ctx: PluginContext, id: string, record?: CrmContactRe
   ]);
 }
 
+async function aliasForm(ctx: PluginContext, id: string) {
+  const items =
+    (await ctx.storage.contact_aliases?.query({ where: { id }, limit: 50 }))?.items ?? [];
+  return [
+    ...(items.length ? [blocks.context(items.map(({ id }) => id).join(", "))] : []),
+    form(`alias:${id}`, "Save alias", [
+      elements.textInput("email", "Alias email"),
+      elements.toggle("remove", "Remove alias"),
+    ]),
+  ];
+}
+
+async function saveAlias(ctx: PluginContext, id: string, values: CrmInputMap) {
+  const email = safeParseCrm(crmNormalizedEmail, values.email).data;
+  const aliases = ctx.storage.contact_aliases;
+  if (!email || !aliases || !(await contacts(ctx).exists(id))) {
+    return false;
+  }
+  if (values.remove === true) {
+    const stored = await aliases.getVersioned(email);
+    return (
+      stored &&
+      safeParseCrm(crmSelection, stored.value).data?.id === id &&
+      (await aliases.compareAndDelete(email, stored.revision)).applied
+    );
+  }
+  return (
+    !(await contactByEmail(contacts(ctx), email)) &&
+    (await aliases.count({ id })) < 50 &&
+    (await aliases.compareAndSet(email, null, { id })).applied
+  );
+}
+
 const backToContacts = () => buttonRow("list", "Contacts");
 
 async function showContact(
@@ -165,7 +214,7 @@ async function showContact(
 ): Promise<BlockResponse> {
   const stored = await contacts(ctx).getVersioned(id);
   if (!stored) {
-    return feedback(await listContacts(ctx), "error", "Contact not found.");
+    return feedback(await listContacts(ctx), "error", "Contact missing.");
   }
   const contact = CrmContactRecordSchema.parse(stored.value);
   const company = contact.companyId ? await companies(ctx).get(contact.companyId) : null;
@@ -184,14 +233,15 @@ async function showContact(
       blocks.header(contact.name?.slice(0, 120) || "Contact details"),
       blocks.context(`Source: ${contact.source || "Unknown"}`),
       await contactForm(ctx, `save:${id}:${stored.revision}`, contact),
-      buttonRow("export", "Export JSON", { value: { id } }),
+      ...(await aliasForm(ctx, id)),
+      recordRow("export", "Export JSON", id),
       blocks.actions([
-        elements.button("commerce-orders", "DashCommerce orders", { value: { id } }),
+        recordButton("commerce-orders", "DashCommerce orders", id),
         elements.button("task-list", "Contact tasks", { value: { contactId: id } }),
         elements.button("billing-list", "Billing documents", { value: { contactId: id } }),
         elements.button("transactions-list", "Transactions", { value: { contactId: id } }),
         ...staffFilesLink(staffBase, "contact", id),
-        elements.button("company-contact-links", "Company relationships", { value: { id } }),
+        recordButton("company-contact-links", "Company relationships", id),
         elements.button(
           "company-picker",
           company ? "Change primary company" : "Assign primary company",
@@ -200,7 +250,7 @@ async function showContact(
           },
         ),
         ...(company && contact.companyId
-          ? [elements.button("company-open", company.name, { value: { id: contact.companyId } })]
+          ? [recordButton("company-open", company.name, contact.companyId)]
           : []),
       ]),
       ...(await portalAccountBlocks(ctx, contact, { id, revision: stored.revision })),
@@ -222,7 +272,7 @@ async function showContact(
             }),
           ]
         : []),
-      ...(before === undefined ? [] : [buttonRow("open", "Latest activity", { value: { id } })]),
+      ...(before === undefined ? [] : [recordRow("open", "Latest activity", id)]),
     ],
   };
 }
@@ -284,9 +334,9 @@ async function addContact(
   const parsed = CrmContactFieldsSchema.safeParse(values);
   const custom = await customFields(ctx, values);
   if (!parsed.success || !custom) {
-    return feedback(await newContactPage(ctx), "error", "Check contact fields.");
+    return feedback(await newContactPage(ctx), "error", "Check fields.");
   }
-  const id = await createContact(contacts(ctx), {
+  const id = await createContact(ctx, {
     ...newManagedContact(parsed.data, "manual"),
     customFields: custom,
   });
@@ -319,10 +369,13 @@ async function saveContact(
   });
   const custom = await customFields(ctx, values, contact.customFields);
   if (!parsed.success || !custom) {
-    return feedback(await current(), "error", "Check contact fields.");
+    return feedback(await current(), "error", "Check fields.");
   }
 
   const { note, ...fields } = parsed.data;
+  if (fields.email !== contact.email && (await aliasOwner(ctx, fields.email))) {
+    return feedback(await current(), "error", "Email already in use.");
+  }
   const now = new Date().toISOString();
   const timeline = [...contact.timeline];
   if (fields.stage !== contact.stage) {
@@ -467,7 +520,7 @@ export const adminRoute = pluginRoute({
               const code = JSON.stringify({ version: 1, email, name, stage, tags, customFields });
               return {
                 blocks: [
-                  buttonRow("open", "Contact details", { value: { id } }),
+                  recordRow("open", "Contact details", id),
                   new TextEncoder().encode(code).length <= 49_152
                     ? blocks.code({ code })
                     : blocks.context("Profile exceeds 48 KiB."),
@@ -499,7 +552,7 @@ export const adminRoute = pluginRoute({
         const input = action.values.csv;
         if (typeof input === "string" && input.trimStart().startsWith("{")) {
           const record = portableContact(input);
-          const id = record && (await createContact(contacts(ctx), record));
+          const id = record && (await createContact(ctx, record));
           return id
             ? feedback(
                 await showContact(ctx, id, undefined, staffBase),
@@ -512,7 +565,7 @@ export const adminRoute = pluginRoute({
         if (errors.length) {
           return importPage(errors);
         }
-        const { created, skipped } = await importWordPressContacts(contacts(ctx), records);
+        const { created, skipped } = await importWordPressContacts(ctx, records);
         return {
           ...(await listContacts(ctx)),
           toast: {
@@ -521,9 +574,18 @@ export const adminRoute = pluginRoute({
           },
         };
       }
-      const edit = /^save:([a-f0-9]{32}):([^:]{1,128})$/.exec(action.action_id);
-      if (edit?.[1] && edit[2]) {
-        return saveContact(ctx, edit[1], edit[2], action.values, staffBase);
+      const aliasId = /^alias:([a-f0-9]{32})$/.exec(action.action_id)?.[1];
+      if (aliasId) {
+        const saved = await saveAlias(ctx, aliasId, action.values);
+        return feedback(
+          await showContact(ctx, aliasId, undefined, staffBase),
+          saved ? "success" : "error",
+          saved ? "Alias saved." : "Alias unavailable.",
+        );
+      }
+      const edit = recordEdit(action.action_id, "save");
+      if (edit) {
+        return saveContact(ctx, edit.id, edit.revision, action.values, staffBase);
       }
     }
     return listContacts(ctx);

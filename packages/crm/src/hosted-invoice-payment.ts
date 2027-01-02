@@ -1,3 +1,4 @@
+import { conflictView, notPayableView, pendingPaymentView, updatedView } from "./views.js";
 import { crmInputMap, safeParseCrm } from "../../shared/src/crm-validation.js";
 import { pluginResponse, pluginRoute } from "emdash/plugin";
 import type { PluginContext } from "emdash/plugin";
@@ -86,11 +87,11 @@ export async function hostedInvoiceCheckout(
   const doc = stored.value;
   const amount = payableAmount(doc);
   if (doc.kind !== "invoice" || !amount || !providerAcceptsAmount(provider, doc, amount)) {
-    return { view: "not-payable" };
+    return notPayableView;
   }
   const key = await hostedKey(ctx, provider);
   if (!key) {
-    return { view: doc.hostedCheckout ? "payment-pending" : "not-payable" };
+    return doc.hostedCheckout ? pendingPaymentView : notPayableView;
   }
 
   const attempt = doc.hostedCheckout;
@@ -99,12 +100,12 @@ export async function hostedInvoiceCheckout(
     const keyHash = await sha256Hex(key);
     if (!attempt) {
       if (checkOnly || revision !== stored.revision) {
-        return { view: "conflict" };
+        return conflictView;
       }
       const portalUrl = await billingPortalUrl(ctx);
       const email = payerEmail ?? doc.recipient.email;
       if (!email || !portalUrl || !(await hostedWebhookConfigured(ctx, provider, key))) {
-        return { view: "not-payable" };
+        return notPayableView;
       }
       const attemptId = (
         await sha256Hex(`invoice-checkout:${provider}:${id}:${revision}:${keyHash}`)
@@ -122,36 +123,36 @@ export async function hostedInvoiceCheckout(
         hostedCheckout: started,
       });
       if (!reserved.applied) {
-        return { view: "conflict" };
+        return conflictView;
       }
       const checkout = await createHostedCheckout(ctx, key, id, doc, started, portalUrl, email);
       if (!checkout) {
-        return { view: "payment-pending" };
+        return pendingPaymentView;
       }
       const published = await collection.compareAndSet(id, reserved.revision, {
         ...doc,
         hostedCheckout: { ...started, ...checkout },
       });
-      return published.applied ? { view: "checkout", url: checkout.url } : { view: "conflict" };
+      return published.applied ? { view: "checkout", url: checkout.url } : conflictView;
     }
 
     if (
       provider !== attempt.provider ||
       (!checkOnly && revision !== stored.revision && revision !== attempt.invoiceRevision)
     ) {
-      return { view: "conflict" };
+      return conflictView;
     }
     if (
       attempt.keyHash !== keyHash ||
       (!attempt.url && Date.now() - attempt.startedAt < unpublishedCheckoutLease)
     ) {
-      return { view: "payment-pending" };
+      return pendingPaymentView;
     }
 
     const state = await verifyHostedCheckout(ctx, key, id, doc, attempt);
     if (state.status === "paid") {
       await applyHostedResult(ctx, id, attempt, state.occurredAt);
-      return { view: "updated" };
+      return updatedView;
     }
     const unpaid = state.status === "open" || state.status === "missing";
     // Exposed links must be closed by the provider before the invoice can accept another attempt.
@@ -167,7 +168,7 @@ export async function hostedInvoiceCheckout(
           attempt,
           verified.status === "paid" ? verified.occurredAt : undefined,
         );
-        return { view: "updated" };
+        return updatedView;
       }
     }
     if (
@@ -181,7 +182,7 @@ export async function hostedInvoiceCheckout(
   } catch {
     // Preserve the attempt when the provider has not established a final outcome.
   }
-  return { view: "payment-pending" };
+  return pendingPaymentView;
 }
 
 const encoder = new TextEncoder();

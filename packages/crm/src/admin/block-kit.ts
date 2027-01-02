@@ -116,3 +116,11 @@ export function textEntry(id: string, label: string, value?: string, multiline?:
     ...(multiline && { multiline }),
   });
 }
+
+export function recordButton(actionId: string, label: string, id: string) {
+  return elements.button(actionId, label, { value: { id } });
+}
+
+export function recordRow(actionId: string, label: string, id: string) {
+  return blocks.actions([recordButton(actionId, label, id)]);
+}

@@ -1,8 +1,8 @@
 import { CrmContactFieldsSchema } from "../../shared/src/crm-contacts.js";
 import type { CrmContactRecord } from "../../shared/src/crm-contacts.js";
 
-import type { contacts } from "./contacts.js";
-import { contactByEmail, createContact, newManagedContact } from "./contacts.js";
+import type { PluginContext } from "emdash/plugin";
+import { contactIdentity, createContact, newManagedContact } from "./contacts.js";
 
 const MAX_ROWS = 50;
 const MAX_CSV_BYTES = 48 * 1024;
@@ -94,15 +94,15 @@ export function readWordPressContacts(csv: unknown) {
 }
 
 export async function importWordPressContacts(
-  collection: ReturnType<typeof contacts>,
+  ctx: PluginContext,
   records: Array<CrmContactRecord>,
 ) {
   let created = 0;
   for (const record of records) {
-    if (await contactByEmail(collection, record.email)) {
+    if (await contactIdentity(ctx, record.email)) {
       continue;
     }
-    if (await createContact(collection, record)) {
+    if (await createContact(ctx, record)) {
       created++;
     }
   }

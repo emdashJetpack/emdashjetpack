@@ -1,3 +1,4 @@
+import { conflictView, invalidView, missingView, unlinkedView, updatedView } from "./views.js";
 import { safeParseCrm } from "../../shared/src/crm-validation.js";
 import { pluginRoute } from "emdash/plugin";
 import type { PluginContext } from "emdash/plugin";
@@ -92,22 +93,22 @@ export const clientPortalRoute = pluginRoute({
   request: { body: "json", maxBytes: 4096 },
   handler: async ({ input, user }, ctx) => {
     if (user?.role !== PORTAL_SUBSCRIBER_ROLE) {
-      return { view: "unlinked" } as const;
+      return unlinkedView;
     }
     const email = user.email.trim().toLowerCase();
     const access = await portalAccess(ctx, user.id, email);
     if (!access) {
-      return { view: "unlinked" } as const;
+      return unlinkedView;
     }
     const parsed = safeParseCrm(clientPortalRequest, input);
     if (!parsed.success) {
-      return { view: "invalid" } as const;
+      return invalidView;
     }
     const request = parsed.data;
     const collection = documents(ctx);
     if (request.operation === "companies") {
       if (!access.companyIds.length) {
-        return { view: "missing" } as const;
+        return missingView;
       }
       const offset = request.offset ?? 0;
       const end = offset + 20;
@@ -130,7 +131,7 @@ export const clientPortalRoute = pluginRoute({
           ? await companyName(ctx, companyId)
           : undefined;
       if (companyId && !name) {
-        return { view: "missing" } as const;
+        return missingView;
       }
       const { items, cursor } = await collection.query({
         where: {
@@ -156,7 +157,7 @@ export const clientPortalRoute = pluginRoute({
     const stored = await collection.getVersioned(request.id);
     const scope = stored && (await portalDocumentScope(ctx, stored.value, access));
     if (!stored || !scope) {
-      return { view: "missing" } as const;
+      return missingView;
     }
     const doc = stored.value;
     if (request.operation === "detail") {
@@ -197,7 +198,7 @@ export const clientPortalRoute = pluginRoute({
       stored.revision !== request.revision ||
       (request.decision === "accepted" && doc.dueOn && doc.dueOn < billingToday())
     ) {
-      return { view: "conflict" } as const;
+      return conflictView;
     }
     const now = new Date().toISOString();
     const saved = await collection.compareAndSet(request.id, request.revision, {
@@ -207,6 +208,6 @@ export const clientPortalRoute = pluginRoute({
       decidedBy: user.id,
       updatedAt: now,
     });
-    return { view: saved.applied ? "updated" : "conflict" } as const;
+    return saved.applied ? updatedView : conflictView;
   },
 });

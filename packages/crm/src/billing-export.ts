@@ -1,3 +1,4 @@
+import { missingView, unlinkedView } from "./views.js";
 import { safeParseCrm } from "../../shared/src/crm-validation.js";
 import { pluginRoute } from "emdash/plugin";
 import type { SandboxedRouteContext } from "emdash/plugin";
@@ -34,16 +35,16 @@ export const billingExportRoute = pluginRoute({
   handler: async ({ input, user }, ctx) => {
     // Direct invocations from the host do not run the HTTP route's permission check.
     if (!user || user.role < CRM_ADMIN_ROLE) {
-      return { view: "unlinked" } as const;
+      return unlinkedView;
     }
     const selection = safeParseCrm(crmSelection, input);
     if (!selection.success) {
-      return { view: "missing" } as const;
+      return missingView;
     }
     const { id } = selection.data;
     const document = await documents(ctx).get(id);
     if (!document || !billingTotals(document)) {
-      return { view: "missing" } as const;
+      return missingView;
     }
     return { view: "detail", document: billingDocumentView(id, document) } as const;
   },

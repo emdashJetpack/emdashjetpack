@@ -1,6 +1,6 @@
 import { parse as valParse, safeParseCrm } from "../../../shared/src/crm-validation.js";
 import type { CrmInputMap } from "../../../shared/src/crm-validation.js";
-import { blocks, contextResponse, buttonRow } from "./block-kit.js";
+import { recordRow, blocks, contextResponse, buttonRow } from "./block-kit.js";
 import type { BlockResponse } from "@emdash-cms/blocks/server";
 import type { PluginContext } from "emdash/plugin";
 
@@ -405,7 +405,7 @@ export async function billingAction(
     }
     return {
       blocks: [
-        buttonRow("billing-open", `Back to ${doc.kind}`, { value: { id } }),
+        recordRow("billing-open", `Back to ${doc.kind}`, id),
         blocks.header("Edit line item"),
         lineForm(id, revision, doc, line),
         buttonRow("billing-line-remove", "Remove item", {

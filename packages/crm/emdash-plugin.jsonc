@@ -189,6 +189,7 @@
         "claimUntil",
       ],
     },
+    "contact_aliases": { "indexes": ["id"] },
     "contacts": {
       "indexes": ["email", "stage", "updatedAt", "companyId"],
       "uniqueIndexes": ["email", "portalUserId"],

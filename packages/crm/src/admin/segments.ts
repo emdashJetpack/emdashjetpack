@@ -1,7 +1,7 @@
 import { commerceOrders } from "../commerce.js";
 import { validatedStorage } from "../../../shared/src/validated-storage.js";
 import { withContactParse, safeParseCrm } from "../../../shared/src/crm-validation.js";
-import { form, blocks, elements, buttonRow } from "./block-kit.js";
+import { recordButton, form, blocks, elements, buttonRow } from "./block-kit.js";
 import type { BlockResponse } from "@emdash-cms/blocks/server";
 import type { PluginContext } from "emdash/plugin";
 
@@ -42,7 +42,7 @@ async function listSegments(ctx: PluginContext, cursor?: string): Promise<BlockR
       buttonRow("segment-new", "Add segment", { style: "primary" }),
       ...items.map(({ id, data }) =>
         blocks.section(data.name, {
-          accessory: elements.button("segment-open", "View segment", { value: { id } }),
+          accessory: recordButton("segment-open", "View segment", id),
         }),
       ),
       ...(items.length ? [] : [blocks.context("No saved segments.")]),
