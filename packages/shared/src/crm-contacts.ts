@@ -6,6 +6,7 @@ import {
   transform as valTransform,
   union as valUnion,
   crmInputMap,
+  check,
   crmArrayLimit,
   crmMaxLength,
   crmLiteral,
@@ -45,6 +46,19 @@ export const CrmContactRecordSchema = /* @__PURE__ */ withContactParse(
   valObject({
     email: valPipe(crmString, crmEmail),
     name: crmOptionalString,
+    customFields: valOptional(
+      valPipe(
+        crmInputMap,
+        check((fields) =>
+          Object.entries(fields).every(
+            ([key, value]) =>
+              /^field_[a-z][a-z0-9_-]{0,31}$/.test(key) &&
+              typeof value === "string" &&
+              value.length <= 500,
+          ),
+        ),
+      ),
+    ),
     nameManaged: crmOptionalBoolean,
     stageManaged: crmOptionalBoolean,
     companyId: crmOptionalString,

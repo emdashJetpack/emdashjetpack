@@ -102,6 +102,52 @@ describe("CRM admin", () => {
     );
   });
 
+  it("round-trips custom contact fields through the portable JSON form", async () => {
+    await host.fixtures.plugin.setting("contactFields", "region=Region");
+    const created = await host.admin.submit(page, "create", {
+      ...contactFields,
+      field_region: "West",
+      field_unregistered: "Ignored",
+    });
+    expect(created.toast).toMatchObject({ type: "success" });
+    const [contact] = await host.inspect.storage.list("contacts");
+    expect(contact?.data).toMatchObject({ customFields: { field_region: "West" } });
+    expect(contact?.data).not.toHaveProperty("customFields.field_unregistered");
+
+    const exported = await host.admin.act(page, "export", { value: { id: contact?.id } });
+    const code = exported.blocks.find((block) => block.type === "code");
+    expect(code?.code).toContain('"version":1');
+    expect(code?.code).toContain('"field_region":"West"');
+    const json = code?.code ?? "";
+    const duplicate = await host.admin.submit(page, "import", { csv: json });
+    expect(duplicate.toast).toMatchObject({ type: "error" });
+
+    await host.dispose();
+    host = await createPluginRuntimeTestHost();
+    await host.actions.plugin.activate();
+    await host.fixtures.plugin.setting("contactFields", "region=Region");
+    const restored = await host.admin.submit(page, "import", { csv: json });
+    expect(restored.toast).toMatchObject({ type: "success" });
+    expect(restored.blocks).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          type: "form",
+          fields: expect.arrayContaining([
+            expect.objectContaining({ action_id: "field_region", initial_value: "West" }),
+          ]),
+        }),
+      ]),
+    );
+    const [copy] = await host.inspect.storage.list("contacts");
+    expect(copy?.data).toMatchObject({
+      email: contactFields.email,
+      name: contactFields.name,
+      stage: contactFields.stage,
+      tags: ["site"],
+      customFields: { field_region: "West" },
+    });
+  });
+
   it("paginates a filtered contact list without dropping or repeating records", async () => {
     const rows = Array.from(
       { length: 18 },

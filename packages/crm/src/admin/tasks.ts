@@ -1,5 +1,5 @@
 import { parse as valParse, safeParseCrm } from "../../../shared/src/crm-validation.js";
-import { blocks, elements, buttonRow } from "./block-kit.js";
+import { textEntry, field, form, blocks, elements, buttonRow } from "./block-kit.js";
 import type { BlockResponse } from "@emdash-cms/blocks/server";
 import type { PluginContext } from "emdash/plugin";
 
@@ -31,8 +31,8 @@ async function taskLocation(ctx: PluginContext, scope: CrmTaskScope) {
   return {
     valid: (!scope.contactId || Boolean(contact)) && (!scope.companyId || Boolean(company)),
     labels: [
-      ...(contact ? [{ label: "Contact", value: contact.name || contact.email }] : []),
-      ...(company ? [{ label: "Company", value: company.name }] : []),
+      ...(contact ? [field("Contact", contact.name || contact.email)] : []),
+      ...(company ? [field("Company", company.name)] : []),
     ],
   };
 }
@@ -101,42 +101,38 @@ async function listTasks(
       blocks.header(related ? "Related tasks" : "CRM task agenda"),
       ...(location.labels.length ? [blocks.fields(location.labels)] : []),
       buttonRow("task-new", "Add task", { value: scope, style: "primary" }),
-      blocks.form({
-        blockId: filterAction,
-        fields: [
-          elements.select(
-            "view",
-            "View",
-            ["Agenda", "Week", "Month"].map((label) => ({ value: label.toLowerCase(), label })),
-            { initialValue: view },
-          ),
-          elements.dateInput("day", "Date in view (UTC)", { initialValue: day }),
-          ...(!related
-            ? [
-                elements.select(
-                  "visibility",
-                  "Show",
-                  [
-                    { value: "agenda", label: "Agenda" },
-                    { value: "all", label: "All tasks" },
-                  ],
-                  { initialValue: filter.visibility },
-                ),
-              ]
-            : []),
-          elements.select(
-            "status",
-            "Status",
-            [
-              { value: "open", label: "Open" },
-              { value: "complete", label: "Completed" },
-              { value: "all", label: "All statuses" },
-            ],
-            { initialValue: filter.status },
-          ),
-        ],
-        submit: { actionId: filterAction, label: "Filter tasks" },
-      }),
+      form(filterAction, "Filter tasks", [
+        elements.select(
+          "view",
+          "View",
+          ["Agenda", "Week", "Month"].map((label) => ({ value: label.toLowerCase(), label })),
+          { initialValue: view },
+        ),
+        elements.dateInput("day", "Date in view (UTC)", { initialValue: day }),
+        ...(!related
+          ? [
+              elements.select(
+                "visibility",
+                "Show",
+                [
+                  { value: "agenda", label: "Agenda" },
+                  { value: "all", label: "All tasks" },
+                ],
+                { initialValue: filter.visibility },
+              ),
+            ]
+          : []),
+        elements.select(
+          "status",
+          "Status",
+          [
+            { value: "open", label: "Open" },
+            { value: "complete", label: "Completed" },
+            { value: "all", label: "All statuses" },
+          ],
+          { initialValue: filter.status },
+        ),
+      ]),
       ...items.map(({ id, data }) =>
         blocks.section(
           `${data.title} · ${data.startsAt.slice(0, 16).replace("T", " ")} UTC · ${data.status === "open" ? "Open" : "Completed"}`,
@@ -151,31 +147,27 @@ async function listTasks(
 
 function taskForm(actionId: string, assigneeEmail: string, task?: CrmTask) {
   const day = task?.startsAt.slice(0, 10) ?? new Date().toISOString().slice(0, 10);
-  return blocks.form({
-    blockId: actionId,
-    fields: [
-      elements.textInput("title", "Task name", { initialValue: task?.title ?? "" }),
-      elements.textInput("notes", "Notes", { initialValue: task?.notes ?? "", multiline: true }),
-      elements.dateInput("day", "Start date (UTC)", { initialValue: day }),
-      elements.textInput("time", "Start time (UTC, HH:mm)", {
-        initialValue: task?.startsAt.slice(11, 16) ?? "09:00",
-      }),
-      elements.dateInput("endDay", "End date (optional, UTC)", {
-        initialValue: task?.endsAt?.slice(0, 10) ?? "",
-      }),
-      elements.textInput("endTime", "End time (optional, UTC, HH:mm)", {
-        initialValue: task?.endsAt?.slice(11, 16) ?? "",
-      }),
-      elements.textInput("assignee", "Administrator email", { initialValue: assigneeEmail }),
-      elements.toggle("showInAgenda", "Show in task agenda", {
-        initialValue: task?.showInAgenda ?? true,
-      }),
-      elements.toggle("reminder", "Email the assignee 24 hours before", {
-        initialValue: Boolean(task && task.reminderState !== "off"),
-      }),
-    ],
-    submit: { actionId, label: task ? "Save task" : "Create task" },
-  });
+  return form(actionId, task ? "Save task" : "Create task", [
+    elements.textInput("title", "Task name", { initialValue: task?.title ?? "" }),
+    textEntry("notes", "Notes", task?.notes, true),
+    elements.dateInput("day", "Start date (UTC)", { initialValue: day }),
+    elements.textInput("time", "Start time (UTC, HH:mm)", {
+      initialValue: task?.startsAt.slice(11, 16) ?? "09:00",
+    }),
+    elements.dateInput("endDay", "End date (optional, UTC)", {
+      initialValue: task?.endsAt?.slice(0, 10) ?? "",
+    }),
+    elements.textInput("endTime", "End time (optional, UTC, HH:mm)", {
+      initialValue: task?.endsAt?.slice(11, 16) ?? "",
+    }),
+    elements.textInput("assignee", "Administrator email", { initialValue: assigneeEmail }),
+    elements.toggle("showInAgenda", "Show in task agenda", {
+      initialValue: task?.showInAgenda ?? true,
+    }),
+    elements.toggle("reminder", "Email the assignee 24 hours before", {
+      initialValue: Boolean(task && task.reminderState !== "off"),
+    }),
+  ]);
 }
 
 async function newTask(
@@ -214,8 +206,8 @@ async function showTask(ctx: PluginContext, id: string): Promise<BlockResponse> 
       blocks.header(task.title),
       blocks.fields([
         ...location.labels,
-        { label: "Status", value: task.status === "open" ? "Open" : "Completed" },
-        { label: "Reminder", value: task.reminderState },
+        field("Status", task.status === "open" ? "Open" : "Completed"),
+        field("Reminder", task.reminderState),
       ]),
       taskForm(`task-save:${id}:${saved.revision}`, user?.email ?? "", task),
       buttonRow("task-status", task.status === "open" ? "Mark complete" : "Reopen task", {

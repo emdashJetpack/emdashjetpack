@@ -1,4 +1,12 @@
-import { blocks, elements, buttonRow, contextResponse } from "./block-kit.js";
+import {
+  textEntry,
+  field,
+  form,
+  blocks,
+  elements,
+  buttonRow,
+  contextResponse,
+} from "./block-kit.js";
 import type { Block, BlockResponse } from "@emdash-cms/blocks/server";
 import type { PluginContext } from "emdash/plugin";
 
@@ -114,34 +122,24 @@ function headerForm(
   },
 ) {
   const { doc, recipient } = options;
-  return blocks.form({
-    blockId: actionId,
-    fields: [
-      elements.textInput("title", `${titleFor[kind]} title`, { initialValue: doc?.title ?? "" }),
-      ...(!doc && !recipient ? [elements.textInput("contactEmail", "Existing contact email")] : []),
-      ...(!doc ? [elements.textInput("currency", "Currency code", { placeholder: "NGN" })] : []),
-      elements.textInput("issuer", "From (business name)", {
-        initialValue: doc?.issuer ?? options.issuer,
-      }),
-      elements.textInput("issuerDetails", "Business details", {
-        initialValue: doc?.issuerDetails ?? "",
-        multiline: true,
-      }),
-      elements.textInput("recipientAddress", "Billing address", {
-        initialValue: doc?.recipientAddress ?? "",
-        multiline: true,
-      }),
-      elements.dateInput(
-        "dueOn",
-        kind === "quote" ? "Valid through (optional)" : "Due date (optional)",
-        {
-          initialValue: doc?.dueOn ?? "",
-        },
-      ),
-      elements.textInput("terms", "Terms", { initialValue: doc?.terms ?? "", multiline: true }),
-    ],
-    submit: { actionId, label: doc ? "Save draft" : "Create draft" },
-  });
+  return form(actionId, doc ? "Save draft" : "Create draft", [
+    elements.textInput("title", `${titleFor[kind]} title`, { initialValue: doc?.title ?? "" }),
+    ...(!doc && !recipient ? [elements.textInput("contactEmail", "Existing contact email")] : []),
+    ...(!doc ? [elements.textInput("currency", "Currency code", { placeholder: "NGN" })] : []),
+    elements.textInput("issuer", "From (business name)", {
+      initialValue: doc?.issuer ?? options.issuer,
+    }),
+    textEntry("issuerDetails", "Business details", doc?.issuerDetails, true),
+    textEntry("recipientAddress", "Billing address", doc?.recipientAddress, true),
+    elements.dateInput(
+      "dueOn",
+      kind === "quote" ? "Valid through (optional)" : "Due date (optional)",
+      {
+        initialValue: doc?.dueOn ?? "",
+      },
+    ),
+    textEntry("terms", "Terms", doc?.terms, true),
+  ]);
 }
 
 export async function newDocument(
@@ -161,7 +159,7 @@ export async function newDocument(
     blocks: [
       listNavigation(filter),
       blocks.header(`New ${kind}`),
-      ...(recipient ? [blocks.fields([{ label: "Bill to", value: recipient.name }])] : []),
+      ...(recipient ? [blocks.fields([field("Bill to", recipient.name)])] : []),
       headerForm(`billing-create:${kind}:${contactId}:${companyId}`, kind, {
         issuer: ctx.site.name,
         recipient,
@@ -172,22 +170,18 @@ export async function newDocument(
 
 export function lineForm(id: string, revision: string, doc: BillingDocument, line?: BillingLine) {
   const actionId = `billing-line-save:${id}:${revision}:${line?.id ?? generateRandomToken(16)}`;
-  return blocks.form({
-    blockId: actionId,
-    fields: [
-      elements.textInput("description", "Description", { initialValue: line?.description ?? "" }),
-      elements.textInput("quantity", "Quantity", {
-        initialValue: line ? formatAmount(line.quantityMillis, 3) : "1",
-      }),
-      elements.textInput("price", `Unit price (${doc.currency})`, {
-        initialValue: line ? formatAmount(line.unitPrice, doc.precision) : "",
-      }),
-      elements.textInput("tax", "Tax rate (%)", {
-        initialValue: line?.taxBps ? formatAmount(line.taxBps, 2) : "",
-      }),
-    ],
-    submit: { actionId, label: line ? "Save line item" : "Add line item" },
-  });
+  return form(actionId, line ? "Save line item" : "Add line item", [
+    elements.textInput("description", "Description", { initialValue: line?.description ?? "" }),
+    elements.textInput("quantity", "Quantity", {
+      initialValue: line ? formatAmount(line.quantityMillis, 3) : "1",
+    }),
+    elements.textInput("price", `Unit price (${doc.currency})`, {
+      initialValue: line ? formatAmount(line.unitPrice, doc.precision) : "",
+    }),
+    elements.textInput("tax", "Tax rate (%)", {
+      initialValue: line?.taxBps ? formatAmount(line.taxBps, 2) : "",
+    }),
+  ]);
 }
 
 function lineItems(doc: BillingDocument, id: string, revision: string) {
@@ -266,11 +260,11 @@ const quoteStates = [
 
 function totalFields(doc: BillingDocument, totals: NonNullable<ReturnType<typeof billingTotals>>) {
   return [
-    { label: "Subtotal", value: amountLabel(doc, totals.subtotal) },
-    ...(totals.discount ? [{ label: "Discount", value: amountLabel(doc, -totals.discount) }] : []),
-    ...(totals.shipping ? [{ label: "Shipping", value: amountLabel(doc, totals.shipping) }] : []),
-    { label: "Tax", value: amountLabel(doc, totals.tax) },
-    { label: "Total", value: amountLabel(doc, totals.total) },
+    field("Subtotal", amountLabel(doc, totals.subtotal)),
+    ...(totals.discount ? [field("Discount", amountLabel(doc, -totals.discount))] : []),
+    ...(totals.shipping ? [field("Shipping", amountLabel(doc, totals.shipping))] : []),
+    field("Tax", amountLabel(doc, totals.tax)),
+    field("Total", amountLabel(doc, totals.total)),
   ];
 }
 
@@ -312,16 +306,16 @@ export async function showDocument(
       listNavigation(doc),
       blocks.header(doc.title),
       blocks.fields([
-        { label: "Reference", value: documentReference(doc, id) },
-        { label: "Status", value: billingStatus(doc, totals.total, today()) },
-        { label: "Bill to", value: doc.recipient.name },
-        { label: "Currency", value: doc.currency },
-        ...(doc.wordpress ? [{ label: "Source", value: "Jetpack CRM on WordPress" }] : []),
-        ...(commerce ? [{ label: "DashCommerce order", value: commerce.orderNumber }] : []),
+        field("Reference", documentReference(doc, id)),
+        field("Status", billingStatus(doc, totals.total, today())),
+        field("Bill to", doc.recipient.name),
+        field("Currency", doc.currency),
+        ...(doc.wordpress ? [field("Source", "Jetpack CRM on WordPress")] : []),
+        ...(commerce ? [field("DashCommerce order", commerce.orderNumber)] : []),
         ...(doc.dueOn
           ? [{ label: doc.kind === "quote" ? "Valid through" : "Due date", value: doc.dueOn }]
           : []),
-        ...(doc.issuedAt ? [{ label: "Issued on (UTC)", value: doc.issuedAt.slice(0, 10) }] : []),
+        ...(doc.issuedAt ? [field("Issued on (UTC)", doc.issuedAt.slice(0, 10))] : []),
       ]),
       blocks.actions([
         elements.button("billing-preview", "Preview document", { value: { id } }),
@@ -404,8 +398,8 @@ export async function showDocument(
         ...totalFields(doc, totals),
         ...(invoice
           ? [
-              { label: "Net payments", value: amountLabel(doc, invoice.netReceived) },
-              { label: "Credits", value: amountLabel(doc, invoice.credited) },
+              field("Net payments", amountLabel(doc, invoice.netReceived)),
+              field("Credits", amountLabel(doc, invoice.credited)),
               {
                 label: "Balance",
                 value: amountLabel(doc, doc.status === "void" ? 0 : invoice.outstanding),

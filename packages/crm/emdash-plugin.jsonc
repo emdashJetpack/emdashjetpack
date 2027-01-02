@@ -19,6 +19,12 @@
 
   "admin": {
     "settingsSchema": {
+      "contactFields": {
+        "type": "string",
+        "label": "Contact custom fields",
+        "description": "List up to ten text fields, one per line, as key=Label.",
+        "multiline": true,
+      },
       "leadForms": {
         "type": "string",
         "label": "Lead form definitions",
